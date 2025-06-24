@@ -31,6 +31,11 @@ const navItems = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
+  // Hide AppShell on signup page
+  if (pathname === '/signup') {
+    return <main>{children}</main>;
+  }
+
   return (
     <SidebarProvider>
       <Sidebar>

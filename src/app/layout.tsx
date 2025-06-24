@@ -1,3 +1,4 @@
+
 import type {Metadata} from 'next';
 import './globals.css';
 import { AppShell } from '@/components/layout/app-shell';
@@ -22,7 +23,7 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased">
         <AppShell>
-          {children}
+            {children}
         </AppShell>
         <Toaster />
       </body>
