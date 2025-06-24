@@ -21,11 +21,13 @@ import { useToast } from "@/hooks/use-toast";
 import { getAreas, saveCustomer } from "@/lib/storage";
 import { type Customer } from "@/components/customers/schema";
 import { Card, CardContent } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
 
 const signupFormSchema = z.object({
   name: z.string().min(2, "Name must be at least 2 characters."),
   phone: z.string().min(10, "Please enter a valid phone number."),
   area: z.string().min(1, "Please select your area."),
+  address: z.string().optional(),
 });
 
 type SignupFormValues = z.infer<typeof signupFormSchema>;
@@ -54,6 +56,7 @@ export function SignupForm() {
             name: "",
             phone: "",
             area: "",
+            address: "",
         },
     });
 
@@ -63,7 +66,7 @@ export function SignupForm() {
             name: values.name,
             phone: values.phone,
             area: values.area,
-            address: "", // Optional, can be empty
+            address: values.address || undefined,
             pricePerCan: 30, // Default price, admin can change
             active: false, // Admin must approve
         };
@@ -138,6 +141,19 @@ export function SignupForm() {
                                             {areas.map(area => <SelectItem key={area} value={area}>{area}</SelectItem>)}
                                         </SelectContent>
                                     </Select>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="address"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Address (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Textarea placeholder="e.g., #123, 4th Main, 5th Cross" {...field} />
+                                    </FormControl>
                                     <FormMessage />
                                 </FormItem>
                             )}
