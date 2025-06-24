@@ -63,7 +63,7 @@ const reportFormSchema = z.object({
   foodExpense: z.coerce.number().min(0, "Food expense cannot be negative.").optional().default(0),
   dieselExpense: z.coerce.number().min(0, "Diesel expense cannot be negative.").optional().default(0),
   commissionPaid: z.coerce.number().min(0, "Commission cannot be negative.").optional().default(0),
-  balanceCashReturned: z.number({invalid_type_error: "Balance cash returned is required."}).min(0, "Balance cash cannot be negative."),
+  balanceCashReturned: z.coerce.number({invalid_type_error: "Balance cash returned is required."}).min(0, "Balance cash cannot be negative."),
 });
 
 type ReportFormValues = z.infer<typeof reportFormSchema>;
