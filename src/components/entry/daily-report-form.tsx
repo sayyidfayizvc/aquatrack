@@ -63,7 +63,7 @@ const reportFormSchema = z.object({
   foodExpense: z.coerce.number().min(0, "Food expense cannot be negative.").optional().default(0),
   dieselExpense: z.coerce.number().min(0, "Diesel expense cannot be negative.").optional().default(0),
   commissionPaid: z.coerce.number().min(0, "Commission cannot be negative.").optional().default(0),
-  balanceCashReturned: z.coerce.number().min(0, "Balance cash cannot be negative."),
+  balanceCashReturned: z.number({invalid_type_error: "Balance cash returned is required."}).min(0, "Balance cash cannot be negative."),
 });
 
 type ReportFormValues = z.infer<typeof reportFormSchema>;
@@ -179,8 +179,10 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     }
   }
 
-  const CustomerCombobox = ({ field, form, fieldName }: { field: any, form: any, fieldName: string }) => (
-    <Popover>
+  const CustomerCombobox = ({ field, form, fieldName }: { field: any, form: any, fieldName: string }) => {
+    const [open, setOpen] = useState(false);
+    return (
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <FormControl>
           <Button
@@ -212,6 +214,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                   key={c.id}
                   onSelect={() => {
                     form.setValue(fieldName, c.id)
+                    setOpen(false)
                   }}
                 >
                   <Check
@@ -230,7 +233,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
         </Command>
       </PopoverContent>
     </Popover>
-  );
+  )};
 
   return (
     <Form {...form}>
@@ -530,7 +533,16 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                   <FormItem>
                     <FormLabel>Balance Cash Returned (₹)</FormLabel>
                     <FormControl>
-                      <Input type="number" placeholder="e.g., 1200" {...field} />
+                      <Input
+                        type="number"
+                        placeholder="e.g., 1200"
+                        {...field}
+                        value={field.value ?? ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          field.onChange(val === '' ? undefined : parseFloat(val));
+                        }}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
