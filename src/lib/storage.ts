@@ -101,3 +101,11 @@ export async function saveRefill(refill: RefillEntry): Promise<RefillEntry> {
         return apiPut('/api/refill-history', refill);
     }
 }
+
+// --- Area Functions ---
+export const getAreas = async (): Promise<string[]> => {
+    const data = await apiFetch<{name: string}[]>('/api/areas');
+    return data.map(item => item.name);
+}
+
+export const addArea = (name: string): Promise<{name: string}> => apiPost('/api/areas', { name });

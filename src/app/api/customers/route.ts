@@ -23,7 +23,7 @@ export async function POST(request: Request) {
             id: `CUST${Date.now()}` // Generate new ID on the server
         });
         
-        const sheetHeaders = ['id', 'name', 'area', 'phone', 'pricePerCan', 'active'];
+        const sheetHeaders = ['id', 'name', 'phone', 'area', 'address', 'pricePerCan', 'active'];
         const newRow = sheetHeaders.map(header => newCustomerData[header as keyof Customer] ?? '');
         
         await appendRow(SHEET_NAME, newRow);
@@ -39,7 +39,7 @@ export async function PUT(request: Request) {
         const body = await request.json();
         const customerData = customerSchema.parse(body);
 
-        const sheetHeaders = ['id', 'name', 'area', 'phone', 'pricePerCan', 'active'];
+        const sheetHeaders = ['id', 'name', 'phone', 'area', 'address', 'pricePerCan', 'active'];
         const updatedRow = sheetHeaders.map(header => customerData[header as keyof Customer] ?? '');
         
         await updateRow(SHEET_NAME, customerData.id, updatedRow, sheetHeaders.indexOf('id'));

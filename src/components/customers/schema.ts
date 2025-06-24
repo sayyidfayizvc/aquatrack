@@ -5,8 +5,9 @@ import { z } from "zod"
 export const customerSchema = z.object({
   id: z.string(),
   name: z.string().min(1, 'Name is required'),
-  phone: z.string().optional(),
+  phone: z.string().min(1, 'Phone number is required'),
   area: z.string().min(1, 'Area is required'),
+  address: z.string().optional(),
   pricePerCan: z.coerce.number().positive('Price must be positive'),
   active: z.coerce.boolean(),
 })

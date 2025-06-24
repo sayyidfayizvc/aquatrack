@@ -54,6 +54,13 @@ export const getColumns = ({ onEdit, onDelete, onToggleStatus }: GetColumnsProps
     header: "Area",
   },
   {
+    accessorKey: "address",
+    header: "Address",
+    cell: ({ row }) => {
+        return row.getValue("address") || "N/A"
+    }
+  },
+  {
     accessorKey: "phone",
     header: "Phone",
     cell: ({ row }) => {
