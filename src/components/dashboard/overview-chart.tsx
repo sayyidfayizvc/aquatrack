@@ -1,8 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
 
-const data = [
+const generateChartData = () => [
   { name: "Jan", total: Math.floor(Math.random() * 5000) + 1000 },
   { name: "Feb", total: Math.floor(Math.random() * 5000) + 1000 },
   { name: "Mar", total: Math.floor(Math.random() * 5000) + 1000 },
@@ -18,6 +19,20 @@ const data = [
 ];
 
 export function OverviewChart() {
+  const [data, setData] = useState<{name: string; total: number}[]>([]);
+
+  useEffect(() => {
+    setData(generateChartData());
+  }, []);
+
+  if (!data.length) {
+    return (
+        <div className="flex h-[350px] w-full items-center justify-center">
+            <p>Loading chart...</p>
+        </div>
+    );
+  }
+
   return (
     <ResponsiveContainer width="100%" height={350}>
       <BarChart data={data}>
