@@ -79,7 +79,7 @@ export function ItemPurchases({ items, history, onSavePurchase, onUpdatePurchase
             <CardHeader className="flex flex-row items-start justify-between">
                 <div>
                     <CardTitle>Item Purchases</CardTitle>
-                    <CardDescription>Log purchases of cans, dispensers, and stands.</CardDescription>
+                    <CardDescription>Log purchases of new cans, dispensers, and stands.</CardDescription>
                 </div>
                 <Button size="sm" onClick={() => handleOpenDialog(null)}>
                     <PlusCircle className="mr-2 h-4 w-4" />
@@ -124,7 +124,7 @@ export function ItemPurchases({ items, history, onSavePurchase, onUpdatePurchase
                                         <Select onValueChange={field.onChange} defaultValue={field.value}>
                                             <FormControl><SelectTrigger><SelectValue placeholder="Select an item" /></SelectTrigger></FormControl>
                                             <SelectContent>
-                                                <SelectItem value="can">Can</SelectItem>
+                                                <SelectItem value="can">New Can</SelectItem>
                                                 <SelectItem value="dispenser">Dispenser</SelectItem>
                                                 <SelectItem value="stand">Stand</SelectItem>
                                             </SelectContent>

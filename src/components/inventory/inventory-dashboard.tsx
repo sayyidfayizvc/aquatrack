@@ -5,25 +5,31 @@ import { useState, useEffect, useCallback } from "react";
 import { 
     InventoryState, 
     ItemPurchase,
+    RefillEntry,
     getStoredInventoryState, 
     saveInventoryState, 
     getStoredItemPurchaseHistory,
     saveItemPurchaseHistory,
+    getStoredRefillHistory,
+    saveRefillHistory,
     calculateCansWithCustomers 
 } from "@/lib/inventory";
 import { InventoryStats } from "./inventory-stats";
 import { ItemPurchases } from "./other-items";
+import { RefillHistory } from "./refill-history";
 import { useToast } from "@/hooks/use-toast";
 
 export function InventoryDashboard() {
     const [inventoryState, setInventoryState] = useState<InventoryState>({ totalStockCans: 0, damagedCans: 0, dispensers: 0, stands: 0 });
     const [itemPurchaseHistory, setItemPurchaseHistory] = useState<ItemPurchase[]>([]);
+    const [refillHistory, setRefillHistory] = useState<RefillEntry[]>([]);
     const [cansWithCustomers, setCansWithCustomers] = useState(0);
     const { toast } = useToast();
 
     const refreshData = useCallback(() => {
         setInventoryState(getStoredInventoryState());
         setItemPurchaseHistory(getStoredItemPurchaseHistory());
+        setRefillHistory(getStoredRefillHistory());
         setCansWithCustomers(calculateCansWithCustomers());
     }, []);
 
@@ -99,6 +105,20 @@ export function InventoryDashboard() {
         refreshData();
         toast({ title: "Purchase Updated", description: "Item purchase entry has been updated." });
     };
+    
+    const handleRefillSave = (newRefill: RefillEntry) => {
+        const newHistory = [...refillHistory, newRefill];
+        saveRefillHistory(newHistory);
+        refreshData();
+        toast({ title: "Refill Logged", description: "New water refill entry has been saved." });
+    };
+
+    const handleRefillUpdate = (updatedRefill: RefillEntry) => {
+        const newHistory = refillHistory.map(r => r.id === updatedRefill.id ? updatedRefill : r);
+        saveRefillHistory(newHistory);
+        refreshData();
+        toast({ title: "Refill Updated", description: "Refill entry has been updated." });
+    };
 
     const cansInWarehouse = inventoryState.totalStockCans - cansWithCustomers - inventoryState.damagedCans;
 
@@ -116,7 +136,12 @@ export function InventoryDashboard() {
                     handleInventorySave(newState);
                 }}
             />
-            <div className="grid grid-cols-1 gap-8">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <RefillHistory
+                    history={refillHistory}
+                    onSaveRefill={handleRefillSave}
+                    onUpdateRefill={handleRefillUpdate}
+                />
                 <ItemPurchases
                     items={{
                         dispensers: inventoryState.dispensers,
