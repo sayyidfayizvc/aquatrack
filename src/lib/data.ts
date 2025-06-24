@@ -8,9 +8,10 @@ export const customers: Customer[] = [
   { id: "CUST005", name: "Greenwood Residency", area: "Whitefield", pricePerCan: 32, active: true },
 ];
 
-export const dailyReports: Omit<DailyReport, 'id'>[] = [
+export const dailyReports: DailyReport[] = [
     {
-        date: new Date(),
+        id: "REP001",
+        date: new Date("2024-07-23"),
         salesmanName: "Ramesh",
         cashSaleCans: 50,
         loadedCans: 100,
@@ -21,9 +22,11 @@ export const dailyReports: Omit<DailyReport, 'id'>[] = [
         commissionPaid: 300,
         creditSales: [{ customerId: "CUST001", cans: 20 }],
         gpaySales: [{ customerId: "CUST002", cans: 25 }],
+        creditReturns: [],
     },
     {
-        date: new Date(),
+        id: "REP002",
+        date: new Date("2024-07-23"),
         salesmanName: "Suresh",
         cashSaleCans: 40,
         loadedCans: 80,
@@ -34,6 +37,22 @@ export const dailyReports: Omit<DailyReport, 'id'>[] = [
         commissionPaid: 250,
         creditSales: [{ customerId: "CUST004", cans: 10 }],
         gpaySales: [{ customerId: "CUST005", cans: 20 }],
+        creditReturns: [{ customerId: "CUST003", cans: 5 }],
+    },
+    {
+        id: "REP003",
+        date: new Date("2024-07-22"),
+        salesmanName: "Ramesh",
+        cashSaleCans: 60,
+        loadedCans: 110,
+        emptyCansReturned: 100,
+        balanceCashReturned: 1500,
+        foodExpense: 160,
+        dieselExpense: 550,
+        commissionPaid: 320,
+        creditSales: [{ customerId: "CUST003", cans: 25 }],
+        gpaySales: [{ customerId: "CUST001", cans: 15 }],
+        creditReturns: [],
     }
 ];
 
