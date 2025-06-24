@@ -189,12 +189,12 @@ export default function CustomersPage() {
                         <h1 className="text-3xl font-bold tracking-tight">Customers</h1>
                         <p className="text-muted-foreground">Manage your customer list and their pricing.</p>
                     </div>
-                    <div className="flex items-center gap-2 w-full md:w-auto">
-                        <Button variant="outline" onClick={handleExport} className="w-full md:w-auto">
+                    <div className="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto">
+                        <Button variant="outline" onClick={handleExport} className="w-full sm:w-auto">
                             <Download className="mr-2 h-4 w-4" />
                             Export
                         </Button>
-                        <Button onClick={() => handleOpenForm()} className="w-full md:w-auto">
+                        <Button onClick={() => handleOpenForm()} className="w-full sm:w-auto">
                             <PlusCircle className="mr-2 h-4 w-4" />
                             Add Customer
                         </Button>
