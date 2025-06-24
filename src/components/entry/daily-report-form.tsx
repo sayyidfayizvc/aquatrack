@@ -211,10 +211,10 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
             <CommandGroup>
               {customers.map((c) => (
                 <CommandItem
-                  value={c.id}
+                  value={c.name}
                   key={c.id}
-                  onSelect={(currentValue) => {
-                    form.setValue(fieldName, currentValue);
+                  onSelect={() => {
+                    form.setValue(fieldName, c.id);
                     setOpen(false);
                   }}
                 >
