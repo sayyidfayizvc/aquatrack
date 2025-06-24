@@ -70,7 +70,27 @@ export function getStoredItemPurchaseHistory(): ItemPurchase[] {
     const storedData = localStorage.getItem(ITEM_PURCHASE_HISTORY_KEY);
     if (storedData) {
         try {
-            return z.array(itemPurchaseSchema).parse(JSON.parse(storedData));
+            const rawData = JSON.parse(storedData);
+            if (!Array.isArray(rawData)) {
+                throw new Error("Stored item purchase history is not an array.");
+            }
+            
+            const validatedData = rawData.map(item => {
+                const result = itemPurchaseSchema.safeParse(item);
+                if (result.success) {
+                    return result.data;
+                } else {
+                    console.warn("Discarding invalid item purchase entry:", result.error);
+                    return null;
+                }
+            }).filter((item): item is ItemPurchase => item !== null);
+
+            if (validatedData.length < rawData.length) {
+                console.log("Cleaned corrupt entries from item purchase history.");
+                saveItemPurchaseHistory(validatedData);
+            }
+
+            return validatedData;
         } catch (e) {
             console.error("Error parsing item purchase history, clearing corrupt data.", e);
             if (typeof window !== "undefined") {
@@ -91,7 +111,28 @@ export function getStoredRefillHistory(): RefillEntry[] {
     const storedData = localStorage.getItem(REFILL_HISTORY_KEY);
     if (storedData) {
         try {
-            return z.array(refillEntrySchema).parse(JSON.parse(storedData));
+            const rawData = JSON.parse(storedData);
+            if (!Array.isArray(rawData)) {
+                throw new Error("Stored refill history is not an array.");
+            }
+
+            const validatedData = rawData.map(item => {
+                const result = refillEntrySchema.safeParse(item);
+                if (result.success) {
+                    return result.data;
+                } else {
+                    console.warn("Discarding invalid refill entry:", result.error);
+                    return null;
+                }
+            }).filter((item): item is RefillEntry => item !== null);
+
+            if (validatedData.length < rawData.length) {
+                console.log("Cleaned corrupt entries from refill history.");
+                saveRefillHistory(validatedData);
+            }
+
+            return validatedData;
+
         } catch (e) {
             console.error("Error parsing refill history, clearing corrupt data.", e);
              if (typeof window !== "undefined") {
