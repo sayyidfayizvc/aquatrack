@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getRowsAsObjects, appendRow, updateRow, deleteRow } from '@/lib/sheets';
+import { getRowsAsObjects, appendRow, updateRow, deleteRow, getSheetId } from '@/lib/sheets';
 import { customerSchema, type Customer } from '@/components/customers/schema';
 
 const SHEET_NAME = 'Customers';
@@ -23,14 +23,8 @@ export async function POST(request: Request) {
             id: `CUST${Date.now()}` // Generate new ID on the server
         });
         
-        const newRow = [
-            newCustomerData.id,
-            newCustomerData.name,
-            newCustomerData.area,
-            newCustomerData.phone || '',
-            newCustomerData.pricePerCan,
-            newCustomerData.active,
-        ];
+        const sheetHeaders = ['id', 'name', 'area', 'phone', 'pricePerCan', 'active'];
+        const newRow = sheetHeaders.map(header => newCustomerData[header as keyof Customer] ?? '');
         
         await appendRow(SHEET_NAME, newRow);
         return NextResponse.json(newCustomerData, { status: 201 });
@@ -45,16 +39,10 @@ export async function PUT(request: Request) {
         const body = await request.json();
         const customerData = customerSchema.parse(body);
 
-        const updatedRow = [
-            customerData.id,
-            customerData.name,
-            customerData.area,
-            customerData.phone || '',
-            customerData.pricePerCan,
-            customerData.active,
-        ];
+        const sheetHeaders = ['id', 'name', 'area', 'phone', 'pricePerCan', 'active'];
+        const updatedRow = sheetHeaders.map(header => customerData[header as keyof Customer] ?? '');
         
-        await updateRow(SHEET_NAME, customerData.id, updatedRow);
+        await updateRow(SHEET_NAME, customerData.id, updatedRow, sheetHeaders.indexOf('id'));
         return NextResponse.json(customerData);
     } catch (error) {
         console.error("Failed to update customer:", error);
@@ -64,12 +52,18 @@ export async function PUT(request: Request) {
 
 export async function DELETE(request: Request) {
     try {
-        const body = await request.json();
-        const { id } = body;
+        const { searchParams } = new URL(request.url);
+        const id = searchParams.get('id');
         if (!id) {
             return NextResponse.json({ message: 'Customer ID is required' }, { status: 400 });
         }
-        await deleteRow(SHEET_NAME, id);
+        
+        const sheetId = await getSheetId(SHEET_NAME);
+        if (sheetId === null) {
+            return NextResponse.json({ message: `Sheet "${SHEET_NAME}" not found.`}, { status: 404 });
+        }
+
+        await deleteRow(SHEET_NAME, id, sheetId, 0); // Assuming 'id' is in the first column (index 0)
         return NextResponse.json({ message: 'Customer deleted successfully' });
     } catch (error) {
         console.error("Failed to delete customer:", error);

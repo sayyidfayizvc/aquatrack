@@ -6,7 +6,7 @@ import { PlusCircle, Download } from "lucide-react"
 
 import { getColumns } from "@/components/customers/columns"
 import { DataTable } from "@/components/customers/data-table"
-import { customerSchema, type Customer } from "@/components/customers/schema"
+import { type Customer } from "@/components/customers/schema"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import {
@@ -22,6 +22,7 @@ import {
 import { useToast } from "@/hooks/use-toast"
 import { CustomerForm } from "@/components/customers/customer-form"
 import { getCustomers, saveCustomer, deleteCustomer } from "@/lib/storage"
+import { Loader } from "@/components/ui/loader"
 
 export default function CustomersPage() {
     const [allCustomers, setAllCustomers] = useState<Customer[]>([]);
@@ -64,27 +65,16 @@ export default function CustomersPage() {
 
     const handleSaveCustomer = async (customerData: Customer) => {
         const isNew = customerData.id.startsWith('CUST_NEW');
-        const originalCustomers = [...allCustomers];
-        
-        // Optimistic UI update
-        const existingIndex = allCustomers.findIndex(c => c.id === customerData.id);
-        if (isNew) {
-            setAllCustomers(prev => [...prev, { ...customerData, id: 'temp-id' }]);
-        } else {
-            setAllCustomers(prev => prev.map(c => c.id === customerData.id ? customerData : c));
-        }
-
         handleCloseForm();
         
         try {
             await saveCustomer(customerData);
-            refreshCustomers(); // Re-fetch from sheet to get the final state
+            await refreshCustomers(); 
             toast({
                 title: isNew ? "Customer Created" : "Customer Updated",
                 description: `Customer "${customerData.name}" has been saved.`,
             });
         } catch (error) {
-            setAllCustomers(originalCustomers); // Revert on error
             toast({
                 title: "Save failed",
                 description: "Could not save customer to the sheet.",
@@ -95,20 +85,15 @@ export default function CustomersPage() {
     
     const handleToggleStatus = async (customer: Customer) => {
         const updatedCustomer = { ...customer, active: !customer.active };
-        const originalCustomers = [...allCustomers];
         
-        // Optimistic UI update
-        setAllCustomers(prev => prev.map(c => c.id === updatedCustomer.id ? updatedCustomer : c));
-
         try {
             await saveCustomer(updatedCustomer);
-            refreshCustomers();
+            await refreshCustomers();
             toast({
                 title: "Status Updated",
                 description: `Customer "${customer.name}" is now ${updatedCustomer.active ? 'active' : 'inactive'}.`
             });
         } catch (error) {
-             setAllCustomers(originalCustomers);
              toast({
                 title: "Update failed",
                 description: "Could not update customer status.",
@@ -127,20 +112,17 @@ export default function CustomersPage() {
 
         const customerId = customerToDelete.id;
         const customerName = customerToDelete.name;
-        const originalCustomers = [...allCustomers];
-
-        // Optimistic UI update
-        setAllCustomers(prev => prev.filter(c => c.id !== customerId));
+        
         setIsDeleteDialogOpen(false);
 
         try {
             await deleteCustomer(customerId);
+            await refreshCustomers();
             toast({
                 title: "Customer Deleted",
                 description: `Customer "${customerName}" has been deleted.`,
             });
         } catch (error) {
-            setAllCustomers(originalCustomers);
             toast({
                 title: "Delete failed",
                 description: "Could not delete customer from the sheet.",
@@ -197,7 +179,7 @@ export default function CustomersPage() {
         onEdit: handleOpenForm,
         onDelete: handleDelete,
         onToggleStatus: handleToggleStatus
-    }), [allCustomers]);
+    }), []);
 
     return (
         <div className="p-4 md:p-8">
@@ -219,9 +201,7 @@ export default function CustomersPage() {
                     </div>
                 </div>
                 {isLoading ? (
-                    <div className="flex justify-center items-center h-64">
-                        <p>Loading customers from Google Sheet...</p>
-                    </div>
+                    <Loader />
                 ) : (
                     <DataTable columns={columns} data={allCustomers} />
                 )}

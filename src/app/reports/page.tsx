@@ -8,7 +8,6 @@ import { format } from "date-fns"
 import { getColumns } from "@/components/reports/columns"
 import { DataTable } from "@/components/reports/data-table"
 import { type Report } from "@/components/reports/schema"
-import { customers as allCustomers } from "@/lib/data"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
@@ -27,12 +26,17 @@ import {
 } from "@/components/ui/alert-dialog"
 import { useToast } from "@/hooks/use-toast"
 import { ReportDetails } from "@/components/reports/report-details"
-import { getStoredReports, saveReports } from "@/lib/storage"
+import { getReports, deleteReport, getCustomers } from "@/lib/storage"
+import { type Customer } from "@/components/customers/schema"
+import { Loader } from "@/components/ui/loader"
 
 
 export default function ReportsPage() {
   const [date, setDate] = useState<Date | undefined>(new Date())
   const [allReports, setAllReports] = useState<Report[]>([])
+  const [allCustomers, setAllCustomers] = useState<Customer[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [editingReport, setEditingReport] = useState<Report | undefined>();
 
@@ -44,13 +48,26 @@ export default function ReportsPage() {
 
   const { toast } = useToast();
 
-  const refreshReports = useCallback(() => {
-    setAllReports(getStoredReports());
-  }, []);
+  const refreshData = useCallback(async () => {
+    setIsLoading(true);
+    try {
+        const [reports, customers] = await Promise.all([getReports(), getCustomers()]);
+        setAllReports(reports);
+        setAllCustomers(customers);
+    } catch (error) {
+        toast({
+            title: "Error fetching data",
+            description: "Could not load reports or customers. Please try again.",
+            variant: "destructive",
+        });
+    } finally {
+        setIsLoading(false);
+    }
+  }, [toast]);
 
   useEffect(() => {
-    refreshReports();
-  }, [refreshReports]);
+    refreshData();
+  }, [refreshData]);
 
   const handleEdit = useCallback((report: Report) => {
     setEditingReport(report);
@@ -67,20 +84,27 @@ export default function ReportsPage() {
     setIsDeleteDialogOpen(true);
   }, []);
   
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!reportToDelete) return;
     
-    const reports = getStoredReports();
-    const updatedReports = reports.filter(r => r.id !== reportToDelete.id);
-    saveReports(updatedReports);
-    refreshReports();
-    toast({
-        title: "Report Deleted",
-        description: `Report for ${reportToDelete.salesmanName} on ${format(new Date(reportToDelete.date), "PPP")} has been deleted.`
-    });
-    
     setIsDeleteDialogOpen(false);
-    setReportToDelete(undefined);
+
+    try {
+        await deleteReport(reportToDelete.id);
+        await refreshData();
+        toast({
+            title: "Report Deleted",
+            description: `Report for ${reportToDelete.salesmanName} on ${format(new Date(reportToDelete.date), "PPP")} has been deleted.`
+        });
+    } catch (error) {
+         toast({
+            title: "Delete failed",
+            description: "Could not delete the report. Please try again.",
+            variant: "destructive"
+        });
+    } finally {
+        setReportToDelete(undefined);
+    }
   }
 
   const columns = useMemo(() => getColumns({ 
@@ -136,7 +160,7 @@ export default function ReportsPage() {
                 </Button>
             </div>
         </div>
-        <DataTable columns={columns} data={filteredReports} />
+        {isLoading ? <Loader /> : <DataTable columns={columns} data={filteredReports} />}
       </div>
 
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
@@ -149,7 +173,7 @@ export default function ReportsPage() {
                     initialData={editingReport}
                     onSuccess={() => {
                         setIsEditDialogOpen(false);
-                        refreshReports();
+                        refreshData();
                     }}
                 />
             )}

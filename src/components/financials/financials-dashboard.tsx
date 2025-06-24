@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
@@ -6,21 +7,35 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { getStoredTransactions, saveTransactions } from "@/lib/storage";
+import { getTransactions, saveTransaction, deleteTransaction } from "@/lib/storage";
 import { Transaction } from "./schema";
 import { TransactionForm } from "./transaction-form";
 import { getColumns } from "./columns";
 import { DataTable } from "./data-table";
+import { Loader } from "@/components/ui/loader";
 
 export function FinancialsDashboard() {
     const [transactions, setTransactions] = useState<Transaction[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingTransaction, setEditingTransaction] = useState<Transaction | undefined>();
     const { toast } = useToast();
 
-    const refreshTransactions = useCallback(() => {
-        setTransactions(getStoredTransactions());
-    }, []);
+    const refreshTransactions = useCallback(async () => {
+        setIsLoading(true);
+        try {
+            const data = await getTransactions();
+            setTransactions(data);
+        } catch (error) {
+            toast({
+                title: "Error fetching transactions",
+                description: "Could not load financial data. Please try again.",
+                variant: "destructive",
+            });
+        } finally {
+            setIsLoading(false);
+        }
+    }, [toast]);
 
     useEffect(() => {
         refreshTransactions();
@@ -36,34 +51,41 @@ export function FinancialsDashboard() {
         setIsFormOpen(false);
     };
 
-    const handleSaveTransaction = (data: Transaction) => {
-        const newTransactions = [...transactions];
-        const existingIndex = newTransactions.findIndex(t => t.id === data.id);
-
-        if (existingIndex > -1) {
-            newTransactions[existingIndex] = data;
-        } else {
-            newTransactions.push(data);
-        }
-
-        saveTransactions(newTransactions);
-        refreshTransactions();
+    const handleSaveTransaction = async (data: Transaction) => {
+        const isNew = data.id.startsWith('TXN_NEW');
         handleCloseForm();
-        toast({
-            title: `Transaction ${existingIndex > -1 ? 'Updated' : 'Created'}`,
-            description: `Transaction for ${formatCurrency(data.amount)} has been saved.`,
-        });
+        
+        try {
+            await saveTransaction(data);
+            await refreshTransactions();
+            toast({
+                title: `Transaction ${isNew ? 'Created' : 'Updated'}`,
+                description: `Transaction for ${formatCurrency(data.amount)} has been saved.`,
+            });
+        } catch (error) {
+            toast({
+                title: "Save Failed",
+                description: "Could not save the transaction.",
+                variant: "destructive",
+            });
+        }
     };
 
-    const handleDeleteTransaction = (transaction: Transaction) => {
-        const newTransactions = transactions.filter(t => t.id !== transaction.id);
-        saveTransactions(newTransactions);
-        refreshTransactions();
-        toast({
-            title: "Transaction Deleted",
-            description: `The transaction has been deleted.`,
-            variant: "destructive",
-        });
+    const handleDeleteTransaction = async (transaction: Transaction) => {
+        try {
+            await deleteTransaction(transaction.id);
+            await refreshTransactions();
+            toast({
+                title: "Transaction Deleted",
+                description: `The transaction has been deleted.`,
+            });
+        } catch (error) {
+            toast({
+                title: "Delete Failed",
+                description: "Could not delete the transaction.",
+                variant: "destructive",
+            });
+        }
     };
 
     const formatCurrency = (amount: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(amount);
@@ -84,7 +106,7 @@ export function FinancialsDashboard() {
     const columns = useMemo(() => getColumns({
         onEdit: handleOpenForm,
         onDelete: handleDeleteTransaction
-    }), [transactions]);
+    }), []);
 
 
     return (
@@ -124,7 +146,8 @@ export function FinancialsDashboard() {
                     Add Transaction
                 </Button>
             </div>
-            <DataTable columns={columns} data={transactions} />
+            
+            {isLoading ? <Loader /> : <DataTable columns={columns} data={transactions} />}
 
             <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
                 <DialogContent className="sm:max-w-md">

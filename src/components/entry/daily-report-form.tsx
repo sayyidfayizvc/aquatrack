@@ -36,7 +36,7 @@ import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { type Report } from "@/components/reports/schema";
 import { type Customer } from "@/components/customers/schema";
-import { getCustomers, getStoredReports, saveReports } from "@/lib/storage";
+import { getCustomers, saveReport } from "@/lib/storage";
 
 const reportFormSchema = z.object({
   date: z.date({
@@ -65,21 +65,6 @@ const reportFormSchema = z.object({
 });
 
 type ReportFormValues = z.infer<typeof reportFormSchema>;
-
-function saveReport(report: Report) {
-    if (typeof window === "undefined") return;
-
-    const reports = getStoredReports();
-    const existingReportIndex = reports.findIndex(r => r.id === report.id);
-
-    if (existingReportIndex > -1) {
-        reports[existingReportIndex] = report;
-    } else {
-        reports.push(report);
-    }
-
-    saveReports(reports);
-}
 
 type DailyReportFormProps = {
     initialData?: Report;
@@ -155,32 +140,39 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     name: "creditReturns",
   });
 
-  function onSubmit(data: ReportFormValues) {
+  async function onSubmit(data: ReportFormValues) {
     const reportToSave: Report = {
         ...data,
-        id: initialData?.id || `REP${Date.now()}`,
+        id: initialData?.id || `REP_NEW_${Date.now()}`,
     };
 
-    saveReport(reportToSave);
-    
-    toast({
-      title: isEditMode ? "Report Updated!" : "Report Submitted!",
-      description: `Successfully ${isEditMode ? 'updated' : 'submitted'} report for ${data.salesmanName} on ${format(data.date, "PPP")}.`,
-    });
-    
-    if (!isEditMode) {
-        form.reset({
-            ...defaultValues, 
-            date: new Date(),
-            salesmanName: "",
-            creditSales: [],
-            gpaySales: [],
-            creditReturns: []
+    try {
+        await saveReport(reportToSave);
+        toast({
+          title: isEditMode ? "Report Updated!" : "Report Submitted!",
+          description: `Successfully ${isEditMode ? 'updated' : 'submitted'} report for ${data.salesmanName} on ${format(data.date, "PPP")}.`,
         });
+        
+        if (!isEditMode) {
+            form.reset({
+                ...defaultValues, 
+                date: new Date(),
+                salesmanName: "",
+                creditSales: [],
+                gpaySales: [],
+                creditReturns: []
+            });
 
+        }
+        
+        onSuccess?.();
+    } catch (error) {
+        toast({
+          title: "Save failed",
+          description: "Could not save the report to the sheet.",
+          variant: "destructive",
+        });
     }
-    
-    onSuccess?.();
   }
 
   return (

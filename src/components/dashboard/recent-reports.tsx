@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Report } from "@/components/reports/schema";
 import { Customer } from "@/components/customers/schema";
-import { getCustomers, getStoredReports } from "@/lib/storage";
+import { getCustomers, getReports } from "@/lib/storage";
 
 interface RecentReport {
     salesman: string;
@@ -18,9 +18,8 @@ export function RecentReports() {
 
     useEffect(() => {
         async function fetchData() {
-            const allReports = getStoredReports();
             try {
-                const customers = await getCustomers();
+                const [allReports, customers] = await Promise.all([getReports(), getCustomers()]);
                 const customerPriceMap = new Map(customers.map(c => [c.id, c.pricePerCan]));
                 
                 const processedReports = allReports.map(report => {
@@ -33,9 +32,11 @@ export function RecentReports() {
                         return acc + (sale.cans * price);
                     }, 0);
                     
-                    // Note: Total revenue calculation currently excludes cash sales 
-                    // as there's no per-can price available for them in the data.
-                    const totalRevenue = creditRevenue + gpayRevenue;
+                    // This is an estimate, as cash sale prices aren't stored per transaction
+                    const avgPrice = customers.length > 0 ? customers.reduce((sum, c) => sum + c.pricePerCan, 0) / customers.length : 30;
+                    const cashRevenue = report.cashSaleCans * avgPrice;
+                    
+                    const totalRevenue = creditRevenue + gpayRevenue + cashRevenue;
 
                     return {
                         date: new Date(report.date),
@@ -48,7 +49,7 @@ export function RecentReports() {
                 const sorted = processedReports.sort((a, b) => b.date.getTime() - a.date.getTime());
                 setRecentReports(sorted.slice(0, 5));
             } catch(error) {
-                console.error("Failed to fetch customers for recent reports", error);
+                console.error("Failed to fetch data for recent reports", error);
             }
         }
         

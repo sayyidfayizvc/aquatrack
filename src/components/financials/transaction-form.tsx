@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -52,7 +53,7 @@ export function TransactionForm({ initialData, onSave, onCancel }: TransactionFo
 
     const handleSubmit = (values: FormValues) => {
         const transactionData: Transaction = {
-            id: initialData?.id || `TXN${Date.now()}`,
+            id: initialData?.id || `TXN_NEW_${Date.now()}`,
             ...values,
         };
         onSave(transactionData);
@@ -162,7 +163,9 @@ export function TransactionForm({ initialData, onSave, onCancel }: TransactionFo
                     <Button type="button" variant="outline" onClick={onCancel}>
                         Cancel
                     </Button>
-                    <Button type="submit">{isEditMode ? "Save Changes" : "Create Transaction"}</Button>
+                    <Button type="submit" disabled={form.formState.isSubmitting}>
+                        {form.formState.isSubmitting ? "Saving..." : (isEditMode ? "Save Changes" : "Create Transaction")}
+                    </Button>
                 </div>
             </form>
         </Form>
