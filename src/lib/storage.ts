@@ -150,27 +150,21 @@ export async function calculateCansWithCustomers(): Promise<number> {
     try {
         const reports = await getReports();
         
-        // This calculation seems complex and potentially incorrect if reports are edited.
-        // A better approach would be to track cans per customer directly.
-        // For now, retaining a simplified version of original logic.
         const totalCreditCans = reports.reduce((sum, report) => {
             const creditCans = Array.isArray(report.creditSales) ? report.creditSales.reduce((acc, sale) => acc + sale.cans, 0) : 0;
             return sum + creditCans;
         }, 0);
 
-        // Credit returns are now payments, so they don't affect can count.
-        // We'll use the legacy creditReturns field if it exists for old data.
+        // We'll use the legacy creditReturns field if it exists for old data to account for returned cans.
         const totalReturnedCans = reports.reduce((sum, report) => {
             const returnedCans = Array.isArray(report.creditReturns) ? report.creditReturns.reduce((acc, cr) => acc + cr.cans, 0) : 0;
             return sum + returnedCans;
         }, 0);
         
-        const transactions = await getTransactions();
-        const creditPayments = transactions.filter(t => t.category === 'Credit Payment').length;
-
-        // This is a rough estimation.
+        // This is a rough estimation based on sales vs returns logged in reports.
         // A customer-centric inventory would be more accurate.
-        return totalCreditCans - totalReturnedCans - creditPayments;
+        // Payments (transactions) do not affect physical can count.
+        return totalCreditCans - totalReturnedCans;
 
     } catch (error) {
         console.error("Failed to calculate cans with customers:", error);
