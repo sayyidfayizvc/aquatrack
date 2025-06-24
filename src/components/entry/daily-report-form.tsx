@@ -33,6 +33,7 @@ import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { customers } from "@/lib/data";
 import { useToast } from "@/hooks/use-toast";
+import { reportSchema, type Report } from "@/components/reports/schema";
 
 const reportFormSchema = z.object({
   date: z.date({
@@ -61,6 +62,25 @@ const reportFormSchema = z.object({
 });
 
 type ReportFormValues = z.infer<typeof reportFormSchema>;
+
+function storeReport(report: Report) {
+    if (typeof window === "undefined") return;
+
+    const storedData = localStorage.getItem("dailyReports");
+    let reports: Report[] = [];
+
+    if (storedData) {
+        try {
+            reports = z.array(reportSchema).parse(JSON.parse(storedData));
+        } catch (e) {
+            console.error("Failed to parse existing reports, starting with a new list.", e);
+            reports = [];
+        }
+    }
+
+    reports.push(report);
+    localStorage.setItem("dailyReports", JSON.stringify(reports));
+}
 
 export function DailyReportForm() {
   const { toast } = useToast();
@@ -98,7 +118,13 @@ export function DailyReportForm() {
   });
 
   function onSubmit(data: ReportFormValues) {
-    console.log(data);
+    const newReport: Report = {
+        ...data,
+        id: `REP${Date.now()}`,
+    };
+
+    storeReport(newReport);
+    
     toast({
       title: "Report Submitted!",
       description: `Successfully submitted report for ${data.salesmanName} on ${format(data.date, "PPP")}.`,

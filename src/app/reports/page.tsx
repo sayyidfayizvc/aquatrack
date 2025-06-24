@@ -1,25 +1,45 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useMemo, useState, useEffect } from "react"
 import { z } from "zod"
 import { Download, CalendarIcon } from "lucide-react"
 import { format } from "date-fns"
 
 import { columns } from "@/components/reports/columns"
 import { DataTable } from "@/components/reports/data-table"
-import { reportSchema } from "@/components/reports/schema"
+import { reportSchema, type Report } from "@/components/reports/schema"
 import { dailyReports } from "@/lib/data"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
 import { cn } from "@/lib/utils"
 
-// Since this is now a client component, we parse data here.
-// In a real app, this would be an effect or a query.
-const allReports = z.array(reportSchema).parse(dailyReports)
+function getStoredReports(): Report[] {
+    if (typeof window === "undefined") {
+        return dailyReports;
+    }
+    const storedData = localStorage.getItem("dailyReports");
+    if (storedData) {
+        try {
+            return z.array(reportSchema).parse(JSON.parse(storedData));
+        } catch (e) {
+            console.error("Error parsing reports from localStorage, seeding with initial data.", e);
+            localStorage.setItem("dailyReports", JSON.stringify(dailyReports));
+            return dailyReports;
+        }
+    }
+    localStorage.setItem("dailyReports", JSON.stringify(dailyReports));
+    return dailyReports;
+}
+
 
 export default function ReportsPage() {
   const [date, setDate] = useState<Date | undefined>(new Date())
+  const [allReports, setAllReports] = useState<Report[]>([])
+
+  useEffect(() => {
+    setAllReports(getStoredReports());
+  }, []);
 
   const filteredReports = useMemo(() => {
     if (!date) {
@@ -29,7 +49,7 @@ export default function ReportsPage() {
         const reportDate = report.date;
         return reportDate.getMonth() === date.getMonth() && reportDate.getFullYear() === date.getFullYear();
     });
-  }, [date]);
+  }, [date, allReports]);
 
   return (
     <div className="p-4 md:p-8">

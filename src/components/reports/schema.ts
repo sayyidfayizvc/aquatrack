@@ -2,7 +2,9 @@ import { z } from "zod"
 
 export const reportSchema = z.object({
   id: z.string(),
-  date: z.date(),
+  date: z.preprocess((arg) => {
+    if (typeof arg == "string" || arg instanceof Date) return new Date(arg);
+  }, z.date()),
   salesmanName: z.string(),
   cashSaleCans: z.number(),
   loadedCans: z.number(),
