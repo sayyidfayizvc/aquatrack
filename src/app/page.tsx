@@ -3,8 +3,85 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import StatCard from "@/components/dashboard/stat-card";
 import { OverviewChart } from "@/components/dashboard/overview-chart";
 import { RecentReports } from "@/components/dashboard/recent-reports";
+import { getCustomers, getReports, getTransactions } from "@/lib/storage";
+import { format, subMonths, getMonth } from "date-fns";
 
-export default function DashboardPage() {
+const formatCurrency = (amount: number) => new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+}).format(amount);
+
+export default async function DashboardPage() {
+    const [customers, reports, transactions] = await Promise.all([
+        getCustomers(),
+        getReports(),
+        getTransactions()
+    ]);
+
+    // --- Stat Card Calculations ---
+    const activeCustomers = customers.filter(c => c.active).length;
+
+    const totalRevenue = transactions
+        .filter(t => t.type === 'income')
+        .reduce((sum, t) => sum + t.amount, 0);
+
+    const totalExpenses = transactions
+        .filter(t => t.type === 'expense')
+        .reduce((sum, t) => sum + t.amount, 0);
+    
+    const cansSold = reports.reduce((sum, report) => {
+        const creditCans = report.creditSales.reduce((acc, sale) => acc + sale.cans, 0);
+        const gpayCans = report.gpaySales.reduce((acc, sale) => acc + sale.cans, 0);
+        return sum + report.cashSaleCans + creditCans + gpayCans;
+    }, 0);
+    
+    // --- Overview Chart Calculation (Last 12 Months) ---
+    const monthlyRevenueData = Array.from({ length: 12 }, (_, i) => {
+        const d = subMonths(new Date(), i);
+        return { name: format(d, "MMM"), total: 0 };
+    }).reverse();
+
+    transactions.forEach(t => {
+        if (t.type === 'income') {
+            const transactionDate = t.date;
+            if (transactionDate >= subMonths(new Date(), 12)) {
+                 const monthIndex = getMonth(transactionDate);
+                 const monthName = format(transactionDate, "MMM");
+                 const monthData = monthlyRevenueData.find(m => m.name === monthName);
+                 if (monthData) {
+                     monthData.total += t.amount;
+                 }
+            }
+        }
+    });
+
+    // --- Recent Reports Calculation ---
+    const customerPriceMap = new Map(customers.map(c => [c.id, c.pricePerCan]));
+    const avgPrice = customers.length > 0 ? customers.reduce((sum, c) => sum + c.pricePerCan, 0) / customers.length : 70;
+
+    const processedReports = reports.map(report => {
+        const creditRevenue = report.creditSales.reduce((acc, sale) => {
+            const price = customerPriceMap.get(sale.customerId) || avgPrice;
+            return acc + (sale.cans * price);
+        }, 0);
+        const gpayRevenue = report.gpaySales.reduce((acc, sale) => acc + sale.amount, 0);
+        const cashRevenue = report.cashSaleCans * avgPrice;
+        
+        const totalRevenue = creditRevenue + gpayRevenue + cashRevenue;
+
+        return {
+            date: report.date,
+            salesmanName: report.salesmanName,
+            totalRevenue: formatCurrency(totalRevenue),
+            netCash: formatCurrency(report.balanceCashReturned),
+        };
+    });
+    
+    const recentReports = processedReports
+        .sort((a, b) => b.date.getTime() - a.date.getTime())
+        .slice(0, 5);
+
+
   return (
     <div className="flex-1 space-y-4 p-4 md:p-8 pt-6">
       <div className="flex items-center justify-between space-y-2">
@@ -14,26 +91,26 @@ export default function DashboardPage() {
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <StatCard
             title="Total Revenue"
-            value="₹45,231.89"
-            description="+20.1% from last month"
+            value={formatCurrency(totalRevenue)}
+            description="All-time income"
             icon={IndianRupee}
           />
           <StatCard
             title="Cans Sold"
-            value="+2350"
-            description="+180.1% from last month"
+            value={cansSold.toLocaleString()}
+            description="All-time cans sold"
             icon={Droplets}
           />
           <StatCard
             title="Active Customers"
-            value="+573"
-            description="+201 since last month"
+            value={activeCustomers.toString()}
+            description="Currently active customers"
             icon={Users}
           />
           <StatCard
-            title="Expenses"
-            value="₹4,231"
-            description="+19% from last month"
+            title="Total Expenses"
+            value={formatCurrency(totalExpenses)}
+            description="All-time expenses"
             icon={Activity}
           />
         </div>
@@ -43,7 +120,7 @@ export default function DashboardPage() {
               <CardTitle>Overview</CardTitle>
             </CardHeader>
             <CardContent className="pl-2">
-              <OverviewChart />
+              <OverviewChart data={monthlyRevenueData} />
             </CardContent>
           </Card>
           <Card className="col-span-4 lg:col-span-3">
@@ -51,7 +128,7 @@ export default function DashboardPage() {
               <CardTitle>Recent Reports</CardTitle>
             </CardHeader>
             <CardContent>
-              <RecentReports />
+              <RecentReports data={recentReports} />
             </CardContent>
           </Card>
         </div>
