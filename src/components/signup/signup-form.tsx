@@ -68,7 +68,7 @@ export function SignupForm() {
             area: values.area,
             address: values.address || undefined,
             pricePerCan: 30, // Default price, admin can change
-            active: false, // Admin must approve
+            active: true, // New customers are active immediately
         };
 
         try {
@@ -87,8 +87,8 @@ export function SignupForm() {
         return (
             <Card>
                 <CardContent className="p-6 text-center">
-                    <h3 className="text-2xl font-semibold text-primary">Thank You!</h3>
-                    <p className="mt-2 text-muted-foreground">Your request has been submitted. We will review your information and activate your account shortly.</p>
+                    <h3 className="text-2xl font-semibold text-primary">Success!</h3>
+                    <p className="mt-2 text-muted-foreground">Your account has been created. You can now use our services.</p>
                 </CardContent>
             </Card>
         )
