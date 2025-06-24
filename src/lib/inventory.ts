@@ -2,12 +2,20 @@
 import { z } from "zod";
 import { getReports } from "@/lib/storage";
 
+const firestoreDatePreprocessor = (arg: any) => {
+    if (arg && typeof arg.toDate === 'function') {
+        return arg.toDate();
+    }
+    if (typeof arg === 'string' || arg instanceof Date) {
+        return new Date(arg);
+    }
+    return arg;
+};
+
 // Schema for a single item purchase (can/dispenser/stand)
 export const itemPurchaseSchema = z.object({
     id: z.string(),
-    date: z.preprocess((arg) => {
-        if (typeof arg == "string" || arg instanceof Date) return new Date(arg);
-    }, z.date()),
+    date: z.preprocess(firestoreDatePreprocessor, z.date()),
     itemType: z.enum(['can', 'dispenser', 'stand']),
     quantity: z.coerce.number().positive("Must be a positive number"),
     totalCost: z.coerce.number().min(0, "Cost cannot be negative"),
@@ -18,9 +26,7 @@ export type ItemPurchase = z.infer<typeof itemPurchaseSchema>;
 // Schema for a single refill entry
 export const refillEntrySchema = z.object({
     id: z.string(),
-    date: z.preprocess((arg) => {
-        if (typeof arg == "string" || arg instanceof Date) return new Date(arg);
-    }, z.date()),
+    date: z.preprocess(firestoreDatePreprocessor, z.date()),
     quantity: z.coerce.number().positive("Must be a positive number"),
     totalCost: z.coerce.number().min(0, "Cost cannot be negative"),
     paid: z.coerce.boolean(),

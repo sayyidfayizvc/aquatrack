@@ -1,11 +1,19 @@
 
 import { z } from "zod"
 
+const firestoreDatePreprocessor = (arg: any) => {
+    if (arg && typeof arg.toDate === 'function') {
+        return arg.toDate();
+    }
+    if (typeof arg === 'string' || arg instanceof Date) {
+        return new Date(arg);
+    }
+    return arg;
+};
+
 export const reportSchema = z.object({
   id: z.string(),
-  date: z.preprocess((arg) => {
-    if (typeof arg == "string" || arg instanceof Date) return new Date(arg);
-  }, z.date()),
+  date: z.preprocess(firestoreDatePreprocessor, z.date()),
   salesmanName: z.string(),
   cashSaleCans: z.number(),
   loadedCans: z.number(),

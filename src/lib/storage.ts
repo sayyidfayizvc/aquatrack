@@ -1,111 +1,92 @@
 
-import { type Customer } from "@/components/customers/schema";
-import { type Report } from "@/components/reports/schema";
-import { type Transaction } from "@/components/financials/schema";
+import { db } from './firebase';
+import { collection, getDocs, getDoc, doc, addDoc, setDoc, deleteDoc, query, where } from 'firebase/firestore';
+import { z } from "zod";
+
+import { type Customer, customerSchema } from "@/components/customers/schema";
+import { type Report, reportSchema } from "@/components/reports/schema";
+import { type Transaction, transactionSchema } from "@/components/financials/schema";
 import { 
     type InventoryState,
+    inventoryStateSchema,
     type ItemPurchase,
+    itemPurchaseSchema,
     type RefillEntry,
+    refillEntrySchema,
 } from "@/lib/inventory";
 
+// --- Generic Firestore Functions ---
 
-// --- Generic API Client ---
-async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
-    const response = await fetch(url, {
-        headers: { 'Content-Type': 'application/json' },
-        ...options,
-    });
-    if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ message: 'Request failed with no error message.' }));
-        console.error(`API Error on ${url}:`, errorData);
-        throw new Error(errorData.message || `Request failed with status ${response.status}`);
+async function getCollection<T>(collectionName: string, schema: z.ZodType<T>): Promise<T[]> {
+    const col = collection(db, collectionName);
+    const snapshot = await getDocs(col);
+    const items = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+    return schema.array().parse(items);
+}
+
+async function saveDocument<T extends { id: string }>(collectionName: string, item: T, newIdPrefix: string): Promise<T> {
+    const isNew = item.id.startsWith(newIdPrefix);
+    const { id, ...data } = item;
+
+    if (isNew) {
+        const docRef = await addDoc(collection(db, collectionName), data);
+        return { ...item, id: docRef.id };
+    } else {
+        await setDoc(doc(db, collectionName, id), data);
+        return item;
     }
-    return response.json();
 }
 
-async function apiPost<T>(url: string, body: any): Promise<T> {
-    return apiFetch<T>(url, { method: 'POST', body: JSON.stringify(body) });
+async function deleteDocument(collectionName: string, id: string): Promise<void> {
+    await deleteDoc(doc(db, collectionName, id));
 }
-
-async function apiPut<T>(url: string, body: any): Promise<T> {
-    return apiFetch<T>(url, { method: 'PUT', body: JSON.stringify(body) });
-}
-
-async function apiDelete(url: string): Promise<void> {
-    await apiFetch(url, { method: 'DELETE' });
-}
-
 
 // --- Customer Functions ---
-export const getCustomers = (): Promise<Customer[]> => apiFetch('/api/customers');
-
-export async function saveCustomer(customer: Customer): Promise<Customer> {
-    const isNew = customer.id.startsWith('CUST_NEW');
-    if (isNew) {
-        return apiPost('/api/customers', customer);
-    } else {
-        return apiPut('/api/customers', customer);
-    }
-}
-export const deleteCustomer = (id: string): Promise<void> => apiDelete(`/api/customers?id=${id}`);
-
+export const getCustomers = (): Promise<Customer[]> => getCollection('customers', customerSchema);
+export const saveCustomer = (customer: Customer): Promise<Customer> => saveDocument('customers', customer, 'CUST_NEW');
+export const deleteCustomer = (id: string): Promise<void> => deleteDocument('customers', id);
 
 // --- Report Functions ---
-export const getReports = (): Promise<Report[]> => apiFetch('/api/reports');
-
-export async function saveReport(report: Report): Promise<Report> {
-    const isNew = report.id.startsWith('REP_NEW');
-    if (isNew) {
-        return apiPost('/api/reports', report);
-    } else {
-        return apiPut('/api/reports', report);
-    }
-}
-export const deleteReport = (id: string): Promise<void> => apiDelete(`/api/reports?id=${id}`);
-
+export const getReports = (): Promise<Report[]> => getCollection('reports', reportSchema);
+export const saveReport = (report: Report): Promise<Report> => saveDocument('reports', report, 'REP_NEW');
+export const deleteReport = (id: string): Promise<void> => deleteDocument('reports', id);
 
 // --- Transaction Functions ---
-export const getTransactions = (): Promise<Transaction[]> => apiFetch('/api/transactions');
-
-export async function saveTransaction(transaction: Transaction): Promise<Transaction> {
-    const isNew = transaction.id.startsWith('TXN_NEW');
-    if (isNew) {
-        return apiPost('/api/transactions', transaction);
-    } else {
-        return apiPut('/api/transactions', transaction);
-    }
-}
-export const deleteTransaction = (id: string): Promise<void> => apiDelete(`/api/transactions?id=${id}`);
-
-
-// --- Inventory Functions ---
-export const getInventoryState = (): Promise<InventoryState> => apiFetch('/api/inventory-state');
-export const saveInventoryState = (state: InventoryState): Promise<InventoryState> => apiPost('/api/inventory-state', state);
-
-export const getItemPurchases = (): Promise<ItemPurchase[]> => apiFetch('/api/item-purchases');
-export async function saveItemPurchase(purchase: ItemPurchase): Promise<ItemPurchase> {
-    const isNew = purchase.id.startsWith('ITEM');
-     if (isNew) {
-        return apiPost('/api/item-purchases', purchase);
-    } else {
-        return apiPut('/api/item-purchases', purchase);
-    }
-}
-
-export const getRefillHistory = (): Promise<RefillEntry[]> => apiFetch('/api/refill-history');
-export async function saveRefill(refill: RefillEntry): Promise<RefillEntry> {
-    const isNew = refill.id.startsWith('REFILL');
-    if (isNew) {
-        return apiPost('/api/refill-history', refill);
-    } else {
-        return apiPut('/api/refill-history', refill);
-    }
-}
+export const getTransactions = (): Promise<Transaction[]> => getCollection('transactions', transactionSchema);
+export const saveTransaction = (transaction: Transaction): Promise<Transaction> => saveDocument('transactions', transaction, 'TXN_NEW');
+export const deleteTransaction = (id: string): Promise<void> => deleteDocument('transactions', id);
 
 // --- Area Functions ---
+const areaSchema = z.object({ id: z.string(), name: z.string() });
 export const getAreas = async (): Promise<string[]> => {
-    const data = await apiFetch<{name: string}[]>('/api/areas');
-    return data.map(item => item.name);
-}
+    const areas = await getCollection('areas', areaSchema);
+    return areas.map(a => a.name);
+};
+export const addArea = async (name: string): Promise<{ name: string }> => {
+    const newArea = { name };
+    await addDoc(collection(db, 'areas'), newArea);
+    return newArea;
+};
 
-export const addArea = (name: string): Promise<{name: string}> => apiPost('/api/areas', { name });
+// --- Inventory Functions ---
+export const getInventoryState = async (): Promise<InventoryState> => {
+    const docRef = doc(db, 'state', 'inventory');
+    const docSnap = await getDoc(docRef);
+    if (docSnap.exists()) {
+        return inventoryStateSchema.parse(docSnap.data());
+    }
+    // Return a default state if it doesn't exist
+    return { totalStockCans: 0, damagedCans: 0, dispensers: 0, stands: 0 };
+};
+
+export const saveInventoryState = async (state: InventoryState): Promise<InventoryState> => {
+    const docRef = doc(db, 'state', 'inventory');
+    await setDoc(docRef, state);
+    return state;
+};
+
+export const getItemPurchases = (): Promise<ItemPurchase[]> => getCollection('itemPurchases', itemPurchaseSchema);
+export const saveItemPurchase = (purchase: ItemPurchase): Promise<ItemPurchase> => saveDocument('itemPurchases', purchase, 'ITEM');
+
+export const getRefillHistory = (): Promise<RefillEntry[]> => getCollection('refillHistory', refillEntrySchema);
+export const saveRefill = (refill: RefillEntry): Promise<RefillEntry> => saveDocument('refillHistory', refill, 'REFILL');
