@@ -29,7 +29,6 @@ export const reportSchema = z.object({
   gpaySales: z.array(z.object({
       customerId: z.string(),
       cans: z.number(),
-      amount: z.number(),
   })),
   creditReturns: z.array(z.object({
       customerId: z.string(),

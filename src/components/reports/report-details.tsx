@@ -20,12 +20,17 @@ export function ReportDetails({ report, customers }: ReportDetailsProps) {
     const getCustomerName = (id: string) => {
         return customers.find(c => c.id === id)?.name || "Unknown Customer";
     }
+    const customerPriceMap = new Map(customers.map(c => [c.id, c.pricePerCan]));
+    const avgPrice = customers.length > 0 ? customers.reduce((sum, c) => sum + c.pricePerCan, 0) / customers.length : 70;
 
     const totalCreditCans = report.creditSales.reduce((sum, sale) => sum + sale.cans, 0);
     const totalGpayCans = report.gpaySales.reduce((sum, sale) => sum + sale.cans, 0);
     const totalCansSold = report.cashSaleCans + totalCreditCans + totalGpayCans;
 
-    const totalGpayAmount = report.gpaySales.reduce((sum, sale) => sum + sale.amount, 0);
+    const totalGpayAmount = report.gpaySales.reduce((acc, sale) => {
+        const price = customerPriceMap.get(sale.customerId) || avgPrice;
+        return acc + (sale.cans * price);
+    }, 0);
 
 
     return (
@@ -64,7 +69,7 @@ export function ReportDetails({ report, customers }: ReportDetailsProps) {
                             report.gpaySales.map((sale, i) => (
                                 <div key={i} className="flex justify-between">
                                     <span>{getCustomerName(sale.customerId)} ({sale.cans} cans)</span>
-                                    <span>{formatCurrency(sale.amount)}</span>
+                                    <span>{formatCurrency((customerPriceMap.get(sale.customerId) || avgPrice) * sale.cans)}</span>
                                 </div>
                             ))
                         ) : <p className="text-muted-foreground">No GPay sales.</p>}

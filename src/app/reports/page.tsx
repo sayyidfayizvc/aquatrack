@@ -128,7 +128,7 @@ export default function ReportsPage() {
         const headers = [
             "ID", "Date", "Salesman", "Cans Loaded", "Empties Returned", "Balance Cash",
             "Food Expense", "Diesel Expense", "Commission", "Cash Sale Cans", 
-            "Credit Sales (Customer;Cans)", "GPay Sales (Customer;Cans;Amount)", "Credit Returns (Customer;Cans)"
+            "Credit Sales (Customer;Cans)", "GPay Sales (Customer;Cans)", "Credit Returns (Customer;Cans)"
         ];
         
         const customerMap = new Map(allCustomers.map(c => [c.id, c.name]));
@@ -145,7 +145,7 @@ export default function ReportsPage() {
             report.commissionPaid,
             report.cashSaleCans,
             `"${report.creditSales.map(s => `${customerMap.get(s.customerId) || s.customerId};${s.cans}`).join('|')}"`,
-            `"${report.gpaySales.map(s => `${customerMap.get(s.customerId) || s.customerId};${s.cans};${s.amount}`).join('|')}"`,
+            `"${report.gpaySales.map(s => `${customerMap.get(s.customerId) || s.customerId};${s.cans}`).join('|')}"`,
             `"${report.creditReturns.map(r => `${customerMap.get(r.customerId) || r.customerId};${r.cans}`).join('|')}"`,
         ].join(',');
 

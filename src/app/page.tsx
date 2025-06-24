@@ -64,7 +64,10 @@ export default async function DashboardPage() {
             const price = customerPriceMap.get(sale.customerId) || avgPrice;
             return acc + (sale.cans * price);
         }, 0);
-        const gpayRevenue = report.gpaySales.reduce((acc, sale) => acc + sale.amount, 0);
+        const gpayRevenue = report.gpaySales.reduce((acc, sale) => {
+            const price = customerPriceMap.get(sale.customerId) || avgPrice;
+            return acc + (sale.cans * price);
+        }, 0);
         const cashRevenue = report.cashSaleCans * avgPrice;
         
         const totalRevenue = creditRevenue + gpayRevenue + cashRevenue;

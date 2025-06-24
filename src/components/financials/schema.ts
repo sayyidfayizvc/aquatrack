@@ -22,6 +22,7 @@ export const transactionCategories = [
   'Diesel Expense', 
   'Commission',
   'Credit Payment',
+  'GPay Payment',
   'Other Loan Payment', 
   'Other'
 ] as const;
