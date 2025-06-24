@@ -32,10 +32,10 @@ import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
-import { customers as seedCustomers } from "@/lib/data";
 import { useToast } from "@/hooks/use-toast";
-import { reportSchema, type Report } from "@/components/reports/schema";
-import { customerSchema, type Customer } from "@/components/customers/schema";
+import { type Report } from "@/components/reports/schema";
+import { type Customer } from "@/components/customers/schema";
+import { getStoredCustomers, getStoredReports, saveReports } from "@/lib/storage";
 
 const reportFormSchema = z.object({
   date: z.date({
@@ -68,18 +68,7 @@ type ReportFormValues = z.infer<typeof reportFormSchema>;
 function saveReport(report: Report) {
     if (typeof window === "undefined") return;
 
-    const storedData = localStorage.getItem("dailyReports");
-    let reports: Report[] = [];
-
-    if (storedData) {
-        try {
-            reports = z.array(reportSchema).parse(JSON.parse(storedData));
-        } catch (e) {
-            console.error("Failed to parse existing reports, starting with a new list.", e);
-            reports = [];
-        }
-    }
-
+    const reports = getStoredReports();
     const existingReportIndex = reports.findIndex(r => r.id === report.id);
 
     if (existingReportIndex > -1) {
@@ -88,25 +77,8 @@ function saveReport(report: Report) {
         reports.push(report);
     }
 
-    localStorage.setItem("dailyReports", JSON.stringify(reports));
+    saveReports(reports);
 }
-
-function getStoredCustomers(): Customer[] {
-    if (typeof window === "undefined") {
-        return seedCustomers;
-    }
-    const storedData = localStorage.getItem("customers");
-    if (storedData) {
-        try {
-            return z.array(customerSchema).parse(JSON.parse(storedData));
-        } catch (e) {
-            console.error("Error parsing customers from localStorage, using seed data.", e);
-            return seedCustomers;
-        }
-    }
-    return seedCustomers;
-}
-
 
 type DailyReportFormProps = {
     initialData?: Report;

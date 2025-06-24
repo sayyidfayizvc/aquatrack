@@ -3,10 +3,9 @@
 
 import { useState, useEffect } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Report, reportSchema } from "@/components/reports/schema";
-import { Customer, customerSchema } from "@/components/customers/schema";
-import { customers as staticCustomers, dailyReports as staticReports } from "@/lib/data";
-import { z } from "zod";
+import { Report } from "@/components/reports/schema";
+import { Customer } from "@/components/customers/schema";
+import { getStoredCustomers, getStoredReports } from "@/lib/storage";
 
 interface RecentReport {
     salesman: string;
@@ -14,35 +13,12 @@ interface RecentReport {
     netCash: string;
 }
 
-function getStoredReports(): Report[] {
-    if (typeof window === "undefined") {
-        return staticReports;
-    }
-    const storedData = localStorage.getItem("dailyReports");
-    if (storedData) {
-        try {
-            const storedReports = z.array(reportSchema).parse(JSON.parse(storedData));
-            const allReportIds = new Set(storedReports.map(r => r.id));
-            const reportsToPrepend = staticReports.filter(r => !allReportIds.has(r.id));
-            const allReports = [...reportsToPrepend, ...storedReports];
-            return allReports;
-        } catch (e) {
-            console.error("Error parsing reports from localStorage, seeding with initial data.", e);
-            localStorage.setItem("dailyReports", JSON.stringify(staticReports));
-            return staticReports;
-        }
-    }
-    localStorage.setItem("dailyReports", JSON.stringify(staticReports));
-    return staticReports;
-}
-
-
 export function RecentReports() {
     const [recentReports, setRecentReports] = useState<RecentReport[]>([]);
 
     useEffect(() => {
         const allReports = getStoredReports();
-        const customers = z.array(customerSchema).parse(staticCustomers);
+        const customers = getStoredCustomers();
 
         const customerPriceMap = new Map(customers.map(c => [c.id, c.pricePerCan]));
         

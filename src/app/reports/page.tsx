@@ -2,14 +2,13 @@
 "use client"
 
 import { useMemo, useState, useEffect, useCallback } from "react"
-import { z } from "zod"
 import { Download, CalendarIcon } from "lucide-react"
 import { format } from "date-fns"
 
 import { getColumns } from "@/components/reports/columns"
 import { DataTable } from "@/components/reports/data-table"
-import { reportSchema, type Report } from "@/components/reports/schema"
-import { dailyReports, customers as allCustomers } from "@/lib/data"
+import { type Report } from "@/components/reports/schema"
+import { customers as allCustomers } from "@/lib/data"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
@@ -28,30 +27,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { useToast } from "@/hooks/use-toast"
 import { ReportDetails } from "@/components/reports/report-details"
-
-
-function getStoredReports(): Report[] {
-    if (typeof window === "undefined") {
-        return dailyReports;
-    }
-    const storedData = localStorage.getItem("dailyReports");
-    if (storedData) {
-        try {
-            // Prepend initial data if it's not already in storage to ensure examples are always there.
-            const storedReports = z.array(reportSchema).parse(JSON.parse(storedData));
-            const allReportIds = new Set(storedReports.map(r => r.id));
-            const reportsToPrepend = dailyReports.filter(r => !allReportIds.has(r.id));
-            const allReports = [...reportsToPrepend, ...storedReports];
-            return allReports;
-        } catch (e) {
-            console.error("Error parsing reports from localStorage, seeding with initial data.", e);
-            localStorage.setItem("dailyReports", JSON.stringify(dailyReports));
-            return dailyReports;
-        }
-    }
-    localStorage.setItem("dailyReports", JSON.stringify(dailyReports));
-    return dailyReports;
-}
+import { getStoredReports, saveReports } from "@/lib/storage"
 
 
 export default function ReportsPage() {
@@ -68,13 +44,13 @@ export default function ReportsPage() {
 
   const { toast } = useToast();
 
-  const refreshReports = () => {
+  const refreshReports = useCallback(() => {
     setAllReports(getStoredReports());
-  }
+  }, []);
 
   useEffect(() => {
     refreshReports();
-  }, []);
+  }, [refreshReports]);
 
   const handleEdit = useCallback((report: Report) => {
     setEditingReport(report);
@@ -94,17 +70,15 @@ export default function ReportsPage() {
   const handleConfirmDelete = () => {
     if (!reportToDelete) return;
     
-    const storedData = localStorage.getItem("dailyReports");
-    if (storedData) {
-        let reports = z.array(reportSchema).parse(JSON.parse(storedData));
-        reports = reports.filter(r => r.id !== reportToDelete.id);
-        localStorage.setItem("dailyReports", JSON.stringify(reports));
-        refreshReports();
-        toast({
-            title: "Report Deleted",
-            description: `Report for ${reportToDelete.salesmanName} on ${format(new Date(reportToDelete.date), "PPP")} has been deleted.`
-        });
-    }
+    const reports = getStoredReports();
+    const updatedReports = reports.filter(r => r.id !== reportToDelete.id);
+    saveReports(updatedReports);
+    refreshReports();
+    toast({
+        title: "Report Deleted",
+        description: `Report for ${reportToDelete.salesmanName} on ${format(new Date(reportToDelete.date), "PPP")} has been deleted.`
+    });
+    
     setIsDeleteDialogOpen(false);
     setReportToDelete(undefined);
   }

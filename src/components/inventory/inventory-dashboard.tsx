@@ -3,17 +3,19 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { 
-    InventoryState, 
     ItemPurchase,
     RefillEntry,
+    calculateCansWithCustomers 
+} from "@/lib/inventory";
+import { 
+    type InventoryState,
     getStoredInventoryState, 
     saveInventoryState, 
     getStoredItemPurchaseHistory,
     saveItemPurchaseHistory,
     getStoredRefillHistory,
-    saveRefillHistory,
-    calculateCansWithCustomers 
-} from "@/lib/inventory";
+    saveRefillHistory
+} from "@/lib/storage";
 import { InventoryStats } from "./inventory-stats";
 import { ItemPurchases } from "./other-items";
 import { RefillHistory } from "./refill-history";

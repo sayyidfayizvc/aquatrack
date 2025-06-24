@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -14,7 +15,7 @@ import {
   SidebarContent,
   SidebarInset,
 } from "@/components/ui/sidebar";
-import { Droplets, LayoutDashboard, Users, FilePlus2, FileText, Warehouse } from "lucide-react";
+import { Droplets, LayoutDashboard, Users, FilePlus2, FileText, Warehouse, Landmark, Route } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const navItems = [
@@ -23,6 +24,8 @@ const navItems = [
   { href: "/customers", label: "Customers", icon: Users },
   { href: "/reports", label: "Reports", icon: FileText },
   { href: "/inventory", label: "Inventory", icon: Warehouse },
+  { href: "/financials", label: "Financials", icon: Landmark },
+  { href: "/routes", label: "Route AI", icon: Route },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
