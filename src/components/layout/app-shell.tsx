@@ -14,7 +14,7 @@ import {
   SidebarContent,
   SidebarInset,
 } from "@/components/ui/sidebar";
-import { Droplets, LayoutDashboard, Users, FilePlus2, FileText } from "lucide-react";
+import { Droplets, LayoutDashboard, Users, FilePlus2, FileText, Warehouse } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const navItems = [
@@ -22,6 +22,7 @@ const navItems = [
   { href: "/entry", label: "Daily Entry", icon: FilePlus2 },
   { href: "/customers", label: "Customers", icon: Users },
   { href: "/reports", label: "Reports", icon: FileText },
+  { href: "/inventory", label: "Inventory", icon: Warehouse },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
