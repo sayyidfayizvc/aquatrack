@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from "react"
 import { z } from "zod"
-import { PlusCircle } from "lucide-react"
+import { PlusCircle, Download } from "lucide-react"
 
 import { getColumns } from "@/components/customers/columns"
 import { DataTable } from "@/components/customers/data-table"
@@ -125,11 +125,54 @@ export default function CustomersPage() {
         setCustomerToDelete(undefined);
     };
 
+    const handleExport = () => {
+        const customersToExport = getStoredCustomers();
+        if (customersToExport.length === 0) {
+            toast({
+                title: "No Customers to Export",
+                description: "There is no customer data to export.",
+                variant: "destructive"
+            });
+            return;
+        }
+
+        const headers = ["ID", "Name", "Area", "Phone", "Price per Can", "Status"];
+        
+        const toCsvRow = (customer: Customer) => [
+            customer.id,
+            `"${customer.name.replace(/"/g, '""')}"`,
+            `"${customer.area.replace(/"/g, '""')}"`,
+            customer.phone || 'N/A',
+            customer.pricePerCan,
+            customer.active ? 'Active' : 'Inactive'
+        ].join(',');
+
+        const csvContent = [
+            headers.join(','),
+            ...customersToExport.map(toCsvRow)
+        ].join('\n');
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', 'customers.csv');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        
+        toast({
+            title: "Export Successful",
+            description: "Your customer data has been exported to `customers.csv`.",
+        });
+    };
+
     const columns = useMemo(() => getColumns({
         onEdit: handleOpenForm,
         onDelete: handleDelete,
         onToggleStatus: handleToggleStatus
-    }), [allCustomers]); // Re-create columns if customers change to get fresh handlers
+    }), [allCustomers]);
 
     return (
         <div className="p-4 md:p-8">
@@ -139,10 +182,16 @@ export default function CustomersPage() {
                         <h1 className="text-3xl font-bold tracking-tight">Customers</h1>
                         <p className="text-muted-foreground">Manage your customer list and their pricing.</p>
                     </div>
-                    <Button onClick={() => handleOpenForm()}>
-                        <PlusCircle className="mr-2 h-4 w-4" />
-                        Add Customer
-                    </Button>
+                    <div className="flex items-center gap-2">
+                        <Button variant="outline" onClick={handleExport}>
+                            <Download className="mr-2 h-4 w-4" />
+                            Export Data
+                        </Button>
+                        <Button onClick={() => handleOpenForm()}>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Add Customer
+                        </Button>
+                    </div>
                 </div>
                 <DataTable columns={columns} data={allCustomers} />
             </div>
