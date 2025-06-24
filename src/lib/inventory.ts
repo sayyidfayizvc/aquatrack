@@ -72,7 +72,10 @@ export function getStoredItemPurchaseHistory(): ItemPurchase[] {
         try {
             return z.array(itemPurchaseSchema).parse(JSON.parse(storedData));
         } catch (e) {
-            console.error("Error parsing item purchase history, returning empty list.", e);
+            console.error("Error parsing item purchase history, clearing corrupt data.", e);
+            if (typeof window !== "undefined") {
+                localStorage.removeItem(ITEM_PURCHASE_HISTORY_KEY);
+            }
         }
     }
     return [];
@@ -90,7 +93,10 @@ export function getStoredRefillHistory(): RefillEntry[] {
         try {
             return z.array(refillEntrySchema).parse(JSON.parse(storedData));
         } catch (e) {
-            console.error("Error parsing refill history, returning empty list.", e);
+            console.error("Error parsing refill history, clearing corrupt data.", e);
+             if (typeof window !== "undefined") {
+                localStorage.removeItem(REFILL_HISTORY_KEY);
+            }
         }
     }
     return [];
