@@ -45,6 +45,35 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
     const [customers, setCustomers] = useState<Customer[]>([]);
     const { toast } = useToast();
 
+    const getInitialValues = () => {
+        const defaults = initialData ? {
+            ...initialData,
+            date: new Date(initialData.date),
+        } : {
+            date: new Date(),
+            description: "",
+            type: "expense" as const,
+            category: "Other" as const,
+            amount: 0,
+            customerId: undefined,
+            ...prefill,
+        };
+        
+        defaults.description = defaults.description || "";
+        defaults.amount = defaults.amount || 0;
+        
+        return defaults;
+    }
+
+    const form = useForm<FormValues>({
+        resolver: zodResolver(formSchema),
+        defaultValues: getInitialValues()
+    });
+    
+    useEffect(() => {
+        form.reset(getInitialValues());
+    }, [initialData, prefill]);
+
     useEffect(() => {
         async function loadCustomers() {
             try {
@@ -57,27 +86,6 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
         loadCustomers();
     }, [toast]);
     
-    const form = useForm<FormValues>({
-        resolver: zodResolver(formSchema),
-    });
-
-    useEffect(() => {
-        const defaultValues = initialData ? {
-            ...initialData,
-            date: new Date(initialData.date),
-        } : {
-            date: new Date(),
-            description: "",
-            type: "expense" as const,
-            category: "Other" as const,
-            amount: 0,
-            customerId: undefined,
-            ...prefill,
-        };
-        form.reset(defaultValues);
-    }, [initialData, prefill, form.reset]);
-
-
     const watchedCategory = form.watch("category");
 
     useEffect(() => {
@@ -170,7 +178,7 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
                     render={({ field }) => (
                         <FormItem>
                             <FormLabel>Category</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <Select onValueChange={field.onChange} value={field.value}>
                                 <FormControl><SelectTrigger><SelectValue placeholder="Select a category" /></SelectTrigger></FormControl>
                                 <SelectContent>
                                     {transactionCategories.map(cat => (
@@ -190,7 +198,7 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
                         render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Customer</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <Select onValueChange={field.onChange} value={field.value}>
                                     <FormControl><SelectTrigger><SelectValue placeholder="Select a customer" /></SelectTrigger></FormControl>
                                     <SelectContent>
                                         {customers.map(c => (
