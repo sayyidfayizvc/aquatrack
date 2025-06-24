@@ -67,7 +67,7 @@ export default function ReportsPage() {
     }
     return allReports.filter(report => {
         const reportDate = new Date(report.date);
-        return reportDate.getMonth() === date.getMonth() && reportDate.getFullYear() === date.getFullYear();
+        return reportDate.getUTCMonth() === date.getUTCMonth() && reportDate.getUTCFullYear() === date.getUTCFullYear();
     });
   }, [date, allReports]);
 

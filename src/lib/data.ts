@@ -1,4 +1,4 @@
-import type { Customer } from "@/lib/definitions";
+import type { Customer } from "@/components/customers/schema";
 import type { Report } from "@/components/reports/schema";
 
 export const customers: Customer[] = [
@@ -12,7 +12,7 @@ export const customers: Customer[] = [
 export const dailyReports: Report[] = [
     {
         id: "REP001",
-        date: new Date("2024-07-23"),
+        date: new Date("2024-07-23T00:00:00Z"),
         salesmanName: "Ramesh",
         cashSaleCans: 50,
         loadedCans: 100,
@@ -27,7 +27,7 @@ export const dailyReports: Report[] = [
     },
     {
         id: "REP002",
-        date: new Date("2024-07-23"),
+        date: new Date("2024-07-23T00:00:00Z"),
         salesmanName: "Suresh",
         cashSaleCans: 40,
         loadedCans: 80,
@@ -42,7 +42,7 @@ export const dailyReports: Report[] = [
     },
     {
         id: "REP003",
-        date: new Date("2024-07-22"),
+        date: new Date("2024-07-22T00:00:00Z"),
         salesmanName: "Ramesh",
         cashSaleCans: 60,
         loadedCans: 110,
