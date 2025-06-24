@@ -180,18 +180,18 @@ export default function ReportsPage() {
   return (
     <div className="p-4 md:p-8">
        <div className="max-w-6xl mx-auto">
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
             <div>
                 <h1 className="text-3xl font-bold tracking-tight">Daily Reports</h1>
                 <p className="text-muted-foreground">View, edit, and manage all daily sales reports.</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row items-center gap-2 w-full md:w-auto">
                 <Popover>
                     <PopoverTrigger asChild>
                       <Button
                         variant={"outline"}
                         className={cn(
-                          "w-[200px] justify-start text-left font-normal",
+                          "w-full sm:w-[200px] justify-start text-left font-normal",
                           !date && "text-muted-foreground"
                         )}
                       >
@@ -208,9 +208,9 @@ export default function ReportsPage() {
                       />
                     </PopoverContent>
                 </Popover>
-                <Button onClick={handleExport}>
+                <Button onClick={handleExport} className="w-full sm:w-auto">
                     <Download className="mr-2 h-4 w-4" />
-                    Download Monthly Report
+                    Download Report
                 </Button>
             </div>
         </div>

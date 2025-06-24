@@ -291,7 +291,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
             <div>
               <h3 className="text-lg font-medium">Credit Sales</h3>
                {creditFields.map((field, index) => (
-                <div key={field.id} className="grid grid-cols-[1fr_auto_auto] items-end gap-2 mt-2 p-3 border rounded-md">
+                <div key={field.id} className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-x-2 gap-y-4 md:items-end mt-2 p-3 border rounded-md">
                    <FormField
                     control={form.control}
                     name={`creditSales.${index}.customerId`}
@@ -318,7 +318,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                       <FormItem>
                          <FormLabel>Cans</FormLabel>
                         <FormControl>
-                          <Input type="number" placeholder="Cans" {...field} className="w-24"/>
+                          <Input type="number" placeholder="Cans" {...field} className="w-full md:w-24"/>
                         </FormControl>
                       </FormItem>
                     )}
@@ -342,7 +342,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
              <div>
               <h3 className="text-lg font-medium">GPay Sales</h3>
                {gpayFields.map((field, index) => (
-                <div key={field.id} className="grid grid-cols-[1fr_auto_auto_auto] items-end gap-2 mt-2 p-3 border rounded-md">
+                <div key={field.id} className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto_auto] gap-x-2 gap-y-4 md:items-end mt-2 p-3 border rounded-md">
                    <FormField
                     control={form.control}
                     name={`gpaySales.${index}.customerId`}
@@ -369,7 +369,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                       <FormItem>
                          <FormLabel>Cans</FormLabel>
                         <FormControl>
-                          <Input type="number" placeholder="Cans" {...field} className="w-24"/>
+                          <Input type="number" placeholder="Cans" {...field} className="w-full md:w-24"/>
                         </FormControl>
                       </FormItem>
                     )}
@@ -381,7 +381,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                       <FormItem>
                         <FormLabel>Amount (₹)</FormLabel>
                         <FormControl>
-                          <Input type="number" placeholder="Amount" {...field} className="w-28"/>
+                          <Input type="number" placeholder="Amount" {...field} className="w-full md:w-28"/>
                         </FormControl>
                       </FormItem>
                     )}
@@ -405,7 +405,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
              <div>
               <h3 className="text-lg font-medium">Credit Returns</h3>
                {creditReturnFields.map((field, index) => (
-                <div key={field.id} className="grid grid-cols-[1fr_auto_auto] items-end gap-2 mt-2 p-3 border rounded-md">
+                <div key={field.id} className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-x-2 gap-y-4 md:items-end mt-2 p-3 border rounded-md">
                    <FormField
                     control={form.control}
                     name={`creditReturns.${index}.customerId`}
@@ -432,7 +432,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                       <FormItem>
                          <FormLabel>Cans Returned</FormLabel>
                         <FormControl>
-                          <Input type="number" placeholder="Cans" {...field} className="w-24"/>
+                          <Input type="number" placeholder="Cans" {...field} className="w-full md:w-24"/>
                         </FormControl>
                       </FormItem>
                     )}
