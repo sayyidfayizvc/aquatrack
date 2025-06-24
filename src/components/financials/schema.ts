@@ -10,7 +10,8 @@ export const transactionCategories = [
   'Tire Change', 
   'Food Expense', 
   'Diesel Expense', 
-  'Commission', 
+  'Commission',
+  'Credit Payment',
   'Other Loan Payment', 
   'Other'
 ] as const;
@@ -26,6 +27,7 @@ export const transactionSchema = z.object({
   type: z.enum(['income', 'expense']),
   category: transactionCategoryEnum,
   amount: z.coerce.number().positive("Amount must be a positive number."),
+  customerId: z.string().optional(),
 });
 
 export type Transaction = z.infer<typeof transactionSchema>;

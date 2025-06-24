@@ -3,7 +3,7 @@ import { getRowsAsObjects, appendRow, updateRow, deleteRow, getSheetId } from '@
 import { transactionSchema, type Transaction } from '@/components/financials/schema';
 
 const SHEET_NAME = 'Transactions';
-const HEADERS = ['id', 'date', 'description', 'type', 'category', 'amount'];
+const HEADERS = ['id', 'date', 'description', 'type', 'category', 'amount', 'customerId'];
 
 export async function GET() {
     try {

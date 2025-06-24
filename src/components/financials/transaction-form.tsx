@@ -7,6 +7,7 @@ import * as z from "zod";
 import { format } from "date-fns";
 import { CalendarIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useState, useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -24,37 +25,76 @@ import { Calendar } from "@/components/ui/calendar";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { transactionSchema, transactionCategories, type Transaction } from "./schema";
+import { type Customer } from "@/components/customers/schema";
+import { getCustomers } from "@/lib/storage";
+import { useToast } from "@/hooks/use-toast";
+
 
 const formSchema = transactionSchema.omit({ id: true });
 type FormValues = z.infer<typeof formSchema>;
 
 interface TransactionFormProps {
     initialData?: Transaction;
+    prefill?: Partial<FormValues>;
     onSave: (data: Transaction) => void;
     onCancel: () => void;
 }
 
-export function TransactionForm({ initialData, onSave, onCancel }: TransactionFormProps) {
+export function TransactionForm({ initialData, prefill, onSave, onCancel }: TransactionFormProps) {
     const isEditMode = !!initialData;
+    const [customers, setCustomers] = useState<Customer[]>([]);
+    const { toast } = useToast();
+
+    useEffect(() => {
+        async function loadCustomers() {
+            try {
+                const activeCustomers = (await getCustomers()).filter(c => c.active);
+                setCustomers(activeCustomers);
+            } catch (error) {
+                toast({ title: "Error", description: "Could not load customers for the form.", variant: "destructive" });
+            }
+        }
+        loadCustomers();
+    }, [toast]);
+    
+    const defaultValues = isEditMode && initialData ? {
+        ...initialData,
+        date: new Date(initialData.date),
+    } : {
+        date: new Date(),
+        description: "",
+        type: "expense" as "income" | "expense",
+        category: "Other" as const,
+        amount: 0,
+        customerId: undefined,
+        ...prefill,
+    };
 
     const form = useForm<FormValues>({
         resolver: zodResolver(formSchema),
-        defaultValues: initialData ? {
-            ...initialData,
-            date: new Date(initialData.date),
-        } : {
-            date: new Date(),
-            description: "",
-            type: "expense",
-            category: "Other",
-            amount: 0,
-        },
+        defaultValues,
     });
+
+     useEffect(() => {
+        if(prefill) {
+            form.reset(defaultValues);
+        }
+    }, [prefill, form, defaultValues]);
+
+
+    const watchedCategory = form.watch("category");
+
+    useEffect(() => {
+        if (watchedCategory === 'Credit Payment' && !isEditMode) {
+            form.setValue('type', 'income');
+        }
+    }, [watchedCategory, form, isEditMode]);
 
     const handleSubmit = (values: FormValues) => {
         const transactionData: Transaction = {
             id: initialData?.id || `TXN_NEW_${Date.now()}`,
             ...values,
+            customerId: values.category === 'Credit Payment' ? values.customerId : undefined,
         };
         onSave(transactionData);
     };
@@ -110,8 +150,9 @@ export function TransactionForm({ initialData, onSave, onCancel }: TransactionFo
                             <FormControl>
                                 <RadioGroup
                                     onValueChange={field.onChange}
-                                    defaultValue={field.value}
+                                    value={field.value}
                                     className="flex space-x-4"
+                                    disabled={watchedCategory === 'Credit Payment'}
                                 >
                                     <FormItem className="flex items-center space-x-2 space-y-0">
                                         <FormControl><RadioGroupItem value="income" /></FormControl>
@@ -145,6 +186,28 @@ export function TransactionForm({ initialData, onSave, onCancel }: TransactionFo
                         </FormItem>
                     )}
                 />
+
+                {watchedCategory === 'Credit Payment' && (
+                     <FormField
+                        control={form.control}
+                        name="customerId"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Customer</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <FormControl><SelectTrigger><SelectValue placeholder="Select a customer" /></SelectTrigger></FormControl>
+                                    <SelectContent>
+                                        {customers.map(c => (
+                                            <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                )}
+                
                 <FormField
                     control={form.control}
                     name="amount"
