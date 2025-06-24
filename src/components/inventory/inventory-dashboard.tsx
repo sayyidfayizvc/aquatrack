@@ -40,6 +40,25 @@ export function InventoryDashboard() {
         toast({ title: "Refill Added", description: "New can refill has been logged." });
     };
 
+    const handleRefillUpdate = (updatedRefill: RefillEntry) => {
+        const originalRefill = refillHistory.find(r => r.id === updatedRefill.id);
+        if (!originalRefill) return;
+
+        const canDifference = updatedRefill.cans - originalRefill.cans;
+        
+        if (canDifference !== 0) {
+            const newInventoryState = { ...inventoryState, totalStockCans: inventoryState.totalStockCans + canDifference };
+            saveInventoryState(newInventoryState);
+        }
+
+        const newHistory = refillHistory.map(r => r.id === updatedRefill.id ? updatedRefill : r);
+        saveRefillHistory(newHistory);
+        
+        refreshData();
+        toast({ title: "Refill Updated", description: "Refill entry has been updated." });
+    };
+
+
     const cansInWarehouse = inventoryState.totalStockCans - cansWithCustomers - inventoryState.damagedCans;
 
     return (
@@ -60,6 +79,7 @@ export function InventoryDashboard() {
                 <RefillHistory
                     history={refillHistory}
                     onSave={handleRefillSave}
+                    onUpdate={handleRefillUpdate}
                 />
                 <OtherItems
                     items={{

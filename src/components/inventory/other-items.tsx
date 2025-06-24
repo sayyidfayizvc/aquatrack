@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
 
 interface OtherItemsProps {
     items: {
@@ -35,6 +36,17 @@ export function OtherItems({ items, onSave }: OtherItemsProps) {
                 <CardDescription>Manage stock of dispensers and stands.</CardDescription>
             </CardHeader>
             <CardContent>
+                <div className="grid grid-cols-2 gap-4 mb-6 text-center">
+                    <div className="p-4 bg-secondary rounded-lg">
+                        <p className="text-sm text-muted-foreground">Dispensers</p>
+                        <p className="text-2xl font-bold">{items.dispensers}</p>
+                    </div>
+                    <div className="p-4 bg-secondary rounded-lg">
+                        <p className="text-sm text-muted-foreground">Stands</p>
+                        <p className="text-2xl font-bold">{items.stands}</p>
+                    </div>
+                </div>
+                 <Separator className="my-4" />
                  <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSave)} className="space-y-4">
                         <FormField
@@ -42,7 +54,7 @@ export function OtherItems({ items, onSave }: OtherItemsProps) {
                             name="dispensers"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Dispensers</FormLabel>
+                                    <FormLabel>Update Dispensers Count</FormLabel>
                                     <FormControl><Input type="number" {...field} /></FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -53,7 +65,7 @@ export function OtherItems({ items, onSave }: OtherItemsProps) {
                             name="stands"
                             render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Stands</FormLabel>
+                                    <FormLabel>Update Stands Count</FormLabel>
                                     <FormControl><Input type="number" {...field} /></FormControl>
                                     <FormMessage />
                                 </FormItem>

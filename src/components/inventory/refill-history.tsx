@@ -1,16 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { format } from "date-fns";
-import { PlusCircle, CalendarIcon } from "lucide-react";
+import { PlusCircle, CalendarIcon, MoreHorizontal, Pencil } from "lucide-react";
 
 import { RefillEntry, refillEntrySchema } from "@/lib/inventory";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -22,30 +28,57 @@ import { cn } from "@/lib/utils";
 interface RefillHistoryProps {
     history: RefillEntry[];
     onSave: (data: RefillEntry) => void;
+    onUpdate: (data: RefillEntry) => void;
 }
 
 const formSchema = refillEntrySchema.omit({ id: true });
 type FormValues = z.infer<typeof formSchema>;
 
-export function RefillHistory({ history, onSave }: RefillHistoryProps) {
+export function RefillHistory({ history, onSave, onUpdate }: RefillHistoryProps) {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const [editingEntry, setEditingEntry] = useState<RefillEntry | null>(null);
+
     const form = useForm<FormValues>({
         resolver: zodResolver(formSchema),
-        defaultValues: {
+    });
+
+    useEffect(() => {
+        if (!isDialogOpen) {
+            setEditingEntry(null);
+        }
+    }, [isDialogOpen]);
+
+    useEffect(() => {
+        form.reset(editingEntry ? {
+            ...editingEntry,
+            date: new Date(editingEntry.date)
+        } : {
             date: new Date(),
             cans: 100,
             pricePerCan: 10,
             paid: true,
-        },
-    });
+        });
+    }, [editingEntry, form]);
+
+    const handleOpenDialog = (entry: RefillEntry | null) => {
+        setEditingEntry(entry);
+        setIsDialogOpen(true);
+    };
+
+    const handleCloseDialog = () => {
+        setIsDialogOpen(false);
+    };
 
     const handleSubmit = (values: FormValues) => {
-        onSave({
-            id: `REF${Date.now()}`,
-            ...values,
-        });
-        setIsDialogOpen(false);
-        form.reset();
+        if (editingEntry) {
+            onUpdate({ ...editingEntry, ...values });
+        } else {
+            onSave({
+                id: `REF${Date.now()}`,
+                ...values,
+            });
+        }
+        handleCloseDialog();
     };
 
     return (
@@ -55,16 +88,16 @@ export function RefillHistory({ history, onSave }: RefillHistoryProps) {
                     <CardTitle>Refill History</CardTitle>
                     <CardDescription>Log of new can purchases.</CardDescription>
                 </div>
-                 <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                    <DialogTrigger asChild>
-                        <Button size="sm">
-                            <PlusCircle className="mr-2 h-4 w-4" />
-                            Add Refill
-                        </Button>
-                    </DialogTrigger>
+                 <Button size="sm" onClick={() => handleOpenDialog(null)}>
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Add Refill
+                </Button>
+            </CardHeader>
+            <CardContent>
+                <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                     <DialogContent>
                         <DialogHeader>
-                            <DialogTitle>Add New Refill</DialogTitle>
+                            <DialogTitle>{editingEntry ? 'Edit Refill' : 'Add New Refill'}</DialogTitle>
                         </DialogHeader>
                         <Form {...form}>
                             <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
@@ -100,7 +133,7 @@ export function RefillHistory({ history, onSave }: RefillHistoryProps) {
                                     render={({ field }) => (
                                         <FormItem>
                                             <FormLabel>Number of Cans</FormLabel>
-                                            <FormControl><Input type="number" {...field} /></FormControl>
+                                            <FormControl><Input type="number" {...field} onChange={e => field.onChange(parseInt(e.target.value, 10))} /></FormControl>
                                             <FormMessage />
                                         </FormItem>
                                     )}
@@ -111,7 +144,7 @@ export function RefillHistory({ history, onSave }: RefillHistoryProps) {
                                     render={({ field }) => (
                                         <FormItem>
                                             <FormLabel>Price per Can (₹)</FormLabel>
-                                            <FormControl><Input type="number" {...field} /></FormControl>
+                                            <FormControl><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} /></FormControl>
                                             <FormMessage />
                                         </FormItem>
                                     )}
@@ -129,13 +162,11 @@ export function RefillHistory({ history, onSave }: RefillHistoryProps) {
                                         </FormItem>
                                     )}
                                 />
-                                <Button type="submit" className="w-full">Save Refill</Button>
+                                <Button type="submit" className="w-full">{editingEntry ? 'Save Changes' : 'Save Refill'}</Button>
                             </form>
                         </Form>
                     </DialogContent>
                 </Dialog>
-            </CardHeader>
-            <CardContent>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -143,21 +174,38 @@ export function RefillHistory({ history, onSave }: RefillHistoryProps) {
                             <TableHead>Cans</TableHead>
                             <TableHead>Total Cost</TableHead>
                             <TableHead>Paid</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {history.length > 0 ? (
-                            history.sort((a,b) => b.date.getTime() - a.date.getTime()).map(item => (
+                            history.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(item => (
                                 <TableRow key={item.id}>
-                                    <TableCell>{format(item.date, "dd/MM/yyyy")}</TableCell>
+                                    <TableCell>{format(new Date(item.date), "dd/MM/yyyy")}</TableCell>
                                     <TableCell>{item.cans}</TableCell>
                                     <TableCell>{new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(item.cans * item.pricePerCan)}</TableCell>
                                     <TableCell>{item.paid ? "Yes" : "No"}</TableCell>
+                                    <TableCell className="text-right">
+                                        <DropdownMenu>
+                                          <DropdownMenuTrigger asChild>
+                                            <Button variant="ghost" className="h-8 w-8 p-0">
+                                              <span className="sr-only">Open menu</span>
+                                              <MoreHorizontal className="h-4 w-4" />
+                                            </Button>
+                                          </DropdownMenuTrigger>
+                                          <DropdownMenuContent align="end">
+                                            <DropdownMenuItem onClick={() => handleOpenDialog(item)}>
+                                                <Pencil className="mr-2 h-4 w-4" />
+                                                Edit
+                                            </DropdownMenuItem>
+                                          </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </TableCell>
                                 </TableRow>
                             ))
                         ) : (
                             <TableRow>
-                                <TableCell colSpan={4} className="text-center">No refill history.</TableCell>
+                                <TableCell colSpan={5} className="text-center">No refill history.</TableCell>
                             </TableRow>
                         )}
                     </TableBody>
