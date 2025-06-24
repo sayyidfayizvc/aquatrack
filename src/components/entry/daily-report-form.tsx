@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm } from "react-hook-form";
 import * as z from "zod";
@@ -63,7 +64,7 @@ const reportFormSchema = z.object({
 
 type ReportFormValues = z.infer<typeof reportFormSchema>;
 
-function storeReport(report: Report) {
+function saveReport(report: Report) {
     if (typeof window === "undefined") return;
 
     const storedData = localStorage.getItem("dailyReports");
@@ -78,15 +79,30 @@ function storeReport(report: Report) {
         }
     }
 
-    reports.push(report);
+    const existingReportIndex = reports.findIndex(r => r.id === report.id);
+
+    if (existingReportIndex > -1) {
+        reports[existingReportIndex] = report;
+    } else {
+        reports.push(report);
+    }
+
     localStorage.setItem("dailyReports", JSON.stringify(reports));
 }
 
-export function DailyReportForm() {
+type DailyReportFormProps = {
+    initialData?: Report;
+    onSuccess?: () => void;
+}
+
+export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps) {
   const { toast } = useToast();
-  const form = useForm<ReportFormValues>({
-    resolver: zodResolver(reportFormSchema),
-    defaultValues: {
+  const isEditMode = !!initialData;
+
+  const defaultValues = isEditMode && initialData ? {
+    ...initialData,
+    date: new Date(initialData.date), // Ensure date is a Date object
+  } : {
       date: new Date(),
       salesmanName: "",
       loadedCans: 0,
@@ -99,8 +115,21 @@ export function DailyReportForm() {
       dieselExpense: 0,
       commissionPaid: 0,
       balanceCashReturned: 0,
-    },
+  }
+
+  const form = useForm<ReportFormValues>({
+    resolver: zodResolver(reportFormSchema),
+    defaultValues,
   });
+
+  useEffect(() => {
+    if (initialData) {
+        form.reset({
+            ...initialData,
+            date: new Date(initialData.date),
+        });
+    }
+  }, [initialData, form]);
 
   const { fields: creditFields, append: appendCredit, remove: removeCredit } = useFieldArray({
     control: form.control,
@@ -118,18 +147,23 @@ export function DailyReportForm() {
   });
 
   function onSubmit(data: ReportFormValues) {
-    const newReport: Report = {
+    const reportToSave: Report = {
         ...data,
-        id: `REP${Date.now()}`,
+        id: initialData?.id || `REP${Date.now()}`,
     };
 
-    storeReport(newReport);
+    saveReport(reportToSave);
     
     toast({
-      title: "Report Submitted!",
-      description: `Successfully submitted report for ${data.salesmanName} on ${format(data.date, "PPP")}.`,
+      title: isEditMode ? "Report Updated!" : "Report Submitted!",
+      description: `Successfully ${isEditMode ? 'updated' : 'submitted'} report for ${data.salesmanName} on ${format(data.date, "PPP")}.`,
     });
-    form.reset();
+    
+    if (!isEditMode) {
+        form.reset();
+    }
+    
+    onSuccess?.();
   }
 
   return (
@@ -461,7 +495,7 @@ export function DailyReportForm() {
         </Card>
         
         <Button type="submit" className="w-full md:w-auto" disabled={form.formState.isSubmitting}>
-          {form.formState.isSubmitting ? "Submitting..." : "Submit Report"}
+          {form.formState.isSubmitting ? "Saving..." : (isEditMode ? "Save Changes" : "Submit Report")}
         </Button>
       </form>
     </Form>

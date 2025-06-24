@@ -5,7 +5,7 @@ import { z } from "zod"
 import { Download, CalendarIcon } from "lucide-react"
 import { format } from "date-fns"
 
-import { columns } from "@/components/reports/columns"
+import { getColumns } from "@/components/reports/columns"
 import { DataTable } from "@/components/reports/data-table"
 import { reportSchema, type Report } from "@/components/reports/schema"
 import { dailyReports } from "@/lib/data"
@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
 import { cn } from "@/lib/utils"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { DailyReportForm } from "@/components/entry/daily-report-form"
 
 function getStoredReports(): Report[] {
     if (typeof window === "undefined") {
@@ -21,7 +23,12 @@ function getStoredReports(): Report[] {
     const storedData = localStorage.getItem("dailyReports");
     if (storedData) {
         try {
-            return z.array(reportSchema).parse(JSON.parse(storedData));
+            // Prepend initial data if it's not already in storage to ensure examples are always there.
+            const storedReports = z.array(reportSchema).parse(JSON.parse(storedData));
+            const allReportIds = new Set(storedReports.map(r => r.id));
+            const reportsToPrepend = dailyReports.filter(r => !allReportIds.has(r.id));
+            const allReports = [...reportsToPrepend, ...storedReports];
+            return allReports;
         } catch (e) {
             console.error("Error parsing reports from localStorage, seeding with initial data.", e);
             localStorage.setItem("dailyReports", JSON.stringify(dailyReports));
@@ -36,17 +43,30 @@ function getStoredReports(): Report[] {
 export default function ReportsPage() {
   const [date, setDate] = useState<Date | undefined>(new Date())
   const [allReports, setAllReports] = useState<Report[]>([])
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [editingReport, setEditingReport] = useState<Report | undefined>();
+
+  const refreshReports = () => {
+    setAllReports(getStoredReports());
+  }
 
   useEffect(() => {
-    setAllReports(getStoredReports());
+    refreshReports();
   }, []);
+
+  const handleEdit = (report: Report) => {
+    setEditingReport(report);
+    setIsEditDialogOpen(true);
+  }
+
+  const columns = useMemo(() => getColumns({ onEdit: handleEdit }), []);
 
   const filteredReports = useMemo(() => {
     if (!date) {
       return allReports
     }
     return allReports.filter(report => {
-        const reportDate = report.date;
+        const reportDate = new Date(report.date);
         return reportDate.getMonth() === date.getMonth() && reportDate.getFullYear() === date.getFullYear();
     });
   }, [date, allReports]);
@@ -90,6 +110,23 @@ export default function ReportsPage() {
         </div>
         <DataTable columns={columns} data={filteredReports} />
       </div>
+
+      <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+                <DialogTitle>Edit Report</DialogTitle>
+            </DialogHeader>
+            {editingReport && (
+                 <DailyReportForm
+                    initialData={editingReport}
+                    onSuccess={() => {
+                        setIsEditDialogOpen(false);
+                        refreshReports();
+                    }}
+                />
+            )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

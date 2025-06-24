@@ -15,16 +15,19 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Checkbox } from "@/components/ui/checkbox"
 
-import type { DailyReport } from "@/lib/definitions"
+import type { Report } from "@/components/reports/schema"
 
-const getTotalCansSold = (row: DailyReport) => {
+const getTotalCansSold = (row: Report) => {
     const creditCans = row.creditSales.reduce((acc, sale) => acc + sale.cans, 0)
     const gpayCans = row.gpaySales.reduce((acc, sale) => acc + sale.cans, 0)
     return row.cashSaleCans + creditCans + gpayCans
 }
 
+type GetColumnsProps = {
+  onEdit: (report: Report) => void;
+}
 
-export const columns: ColumnDef<DailyReport>[] = [
+export const getColumns = ({ onEdit }: GetColumnsProps): ColumnDef<Report>[] => [
   {
     id: "select",
     header: ({ table }) => (
@@ -61,7 +64,7 @@ export const columns: ColumnDef<DailyReport>[] = [
       )
     },
     cell: ({ row }) => {
-        const date = row.getValue("date") as Date
+        const date = new Date(row.getValue("date"))
         return <div>{format(date, "PPP")}</div>
     }
   },
@@ -103,7 +106,7 @@ export const columns: ColumnDef<DailyReport>[] = [
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>Actions</DropdownMenuLabel>
             <DropdownMenuItem>View Details</DropdownMenuItem>
-            <DropdownMenuItem>Edit Report</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onEdit(report)}>Edit Report</DropdownMenuItem>
             <DropdownMenuItem className="text-destructive">Delete Report</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
