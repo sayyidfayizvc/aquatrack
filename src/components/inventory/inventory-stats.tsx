@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { useEffect } from "react";
 
 interface InventoryStatsProps {
     stats: {
@@ -28,11 +29,18 @@ type StatsFormValues = z.infer<typeof statsFormSchema>;
 export function InventoryStats({ stats, onSave }: InventoryStatsProps) {
     const form = useForm<StatsFormValues>({
         resolver: zodResolver(statsFormSchema),
-        values: {
+        defaultValues: {
             totalStockCans: stats.totalStockCans,
             damagedCans: stats.damagedCans,
         },
     });
+
+    useEffect(() => {
+        form.reset({
+            totalStockCans: stats.totalStockCans,
+            damagedCans: stats.damagedCans,
+        });
+    }, [stats, form]);
 
     return (
         <Card>
@@ -73,7 +81,7 @@ export function InventoryStats({ stats, onSave }: InventoryStatsProps) {
                                     <FormItem>
                                         <FormLabel>Update Total Cans</FormLabel>
                                         <FormControl>
-                                            <Input type="number" {...field} />
+                                            <Input type="number" {...field} onChange={(e) => field.onChange(parseInt(e.target.value, 10) || 0)} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -86,7 +94,7 @@ export function InventoryStats({ stats, onSave }: InventoryStatsProps) {
                                     <FormItem>
                                         <FormLabel>Update Damaged Cans</FormLabel>
                                         <FormControl>
-                                            <Input type="number" {...field} />
+                                            <Input type="number" {...field} onChange={(e) => field.onChange(parseInt(e.target.value, 10) || 0)} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -98,7 +106,7 @@ export function InventoryStats({ stats, onSave }: InventoryStatsProps) {
                            Note: 'Total Cans' is the overall count of cans your business owns.
                            'With Customers' is auto-calculated from reports.
                            'In Warehouse' is `Total Cans - With Customers - Damaged`.
-                           Add new cans via the "Refill History" section.
+                           Add new cans via the "Item Purchases" section.
                         </p>
                     </form>
                 </Form>
