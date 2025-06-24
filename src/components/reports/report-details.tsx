@@ -25,6 +25,9 @@ export function ReportDetails({ report, customers }: ReportDetailsProps) {
     const totalGpayCans = report.gpaySales.reduce((sum, sale) => sum + sale.cans, 0);
     const totalCansSold = report.cashSaleCans + totalCreditCans + totalGpayCans;
 
+    const totalGpayAmount = report.gpaySales.reduce((sum, sale) => sum + sale.amount, 0);
+
+
     return (
         <div className="space-y-4 text-sm">
              <Card>
@@ -56,10 +59,13 @@ export function ReportDetails({ report, customers }: ReportDetailsProps) {
                             ))
                         ) : <p className="text-muted-foreground">No credit sales.</p>}
                         <Separator />
-                        <h4 className="font-semibold pt-2">GPay Sales ({totalGpayCans} cans)</h4>
+                        <h4 className="font-semibold pt-2">GPay Sales ({totalGpayCans} cans - {formatCurrency(totalGpayAmount)})</h4>
                         {report.gpaySales.length > 0 ? (
                             report.gpaySales.map((sale, i) => (
-                                <div key={i} className="flex justify-between"><span>{getCustomerName(sale.customerId)}:</span> <span>{sale.cans} cans</span></div>
+                                <div key={i} className="flex justify-between">
+                                    <span>{getCustomerName(sale.customerId)} ({sale.cans} cans)</span>
+                                    <span>{formatCurrency(sale.amount)}</span>
+                                </div>
                             ))
                         ) : <p className="text-muted-foreground">No GPay sales.</p>}
                     </CardContent>

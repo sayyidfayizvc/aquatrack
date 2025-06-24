@@ -1,3 +1,4 @@
+
 import { NextResponse } from 'next/server';
 import { getRowsAsObjects, appendRow, updateRow, deleteRow, getSheetId } from '@/lib/sheets';
 import { reportSchema, type Report } from '@/components/reports/schema';
@@ -32,7 +33,7 @@ const sheetReportSchema = reportSchema.extend({
 
 export async function GET() {
     try {
-        const reports = await getRowsAsObjects(SHEET_NAME, sheetReportSchema.merge(reportSchema));
+        const reports = await getRowsAsObjects(SHEET_NAME, sheetReportSchema);
         return NextResponse.json(reports);
     } catch (error) {
         console.error(`Failed to fetch ${SHEET_NAME}:`, error);

@@ -53,6 +53,7 @@ const reportFormSchema = z.object({
   gpaySales: z.array(z.object({
       customerId: z.string().min(1, "Customer is required"),
       cans: z.coerce.number().min(1, "At least one can is required"),
+      amount: z.coerce.number().min(0, "Amount cannot be negative"),
   })),
   creditReturns: z.array(z.object({
       customerId: z.string().min(1, "Customer is required"),
@@ -341,7 +342,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
              <div>
               <h3 className="text-lg font-medium">GPay Sales</h3>
                {gpayFields.map((field, index) => (
-                <div key={field.id} className="grid grid-cols-[1fr_auto_auto] items-end gap-2 mt-2 p-3 border rounded-md">
+                <div key={field.id} className="grid grid-cols-[1fr_auto_auto_auto] items-end gap-2 mt-2 p-3 border rounded-md">
                    <FormField
                     control={form.control}
                     name={`gpaySales.${index}.customerId`}
@@ -373,6 +374,18 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                       </FormItem>
                     )}
                   />
+                   <FormField
+                    control={form.control}
+                    name={`gpaySales.${index}.amount`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Amount (₹)</FormLabel>
+                        <FormControl>
+                          <Input type="number" placeholder="Amount" {...field} className="w-28"/>
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
                   <Button type="button" variant="ghost" size="icon" onClick={() => removeGpay(index)}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -383,7 +396,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                 variant="outline"
                 size="sm"
                 className="mt-2"
-                onClick={() => appendGpay({ customerId: '', cans: 0 })}
+                onClick={() => appendGpay({ customerId: '', cans: 0, amount: 0 })}
               >
                 <PlusCircle className="mr-2 h-4 w-4" /> Add GPay Sale
               </Button>
