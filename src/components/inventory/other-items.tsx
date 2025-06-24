@@ -133,11 +133,11 @@ export function ItemPurchases({ items, history, onSavePurchase, onUpdatePurchase
                                 />
                                 <FormField control={form.control} name="quantity" render={({ field }) => (
                                     <FormItem><FormLabel>Quantity</FormLabel>
-                                    <FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)}
+                                    <FormControl><Input type="number" {...field} onChange={(e) => field.onChange(parseInt(e.target.value, 10) || 0)} /></FormControl><FormMessage /></FormItem>)}
                                 />
                                 <FormField control={form.control} name="totalCost" render={({ field }) => (
                                     <FormItem><FormLabel>Total Cost (₹)</FormLabel>
-                                    <FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)}
+                                    <FormControl><Input type="number" {...field} onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}/></FormControl><FormMessage /></FormItem>)}
                                 />
                                 <FormField control={form.control} name="paid" render={({ field }) => (
                                     <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
