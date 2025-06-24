@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
@@ -117,6 +118,16 @@ export function CreditDashboard() {
     };
 
     const columns = useMemo(() => getColumns({ onAddPayment: handleOpenPaymentForm }), [handleOpenPaymentForm]);
+    
+    const prefillData = useMemo(() => {
+        if (!paymentCustomer) return undefined;
+        return {
+            customerId: paymentCustomer.id,
+            type: 'income' as const,
+            category: 'Credit Payment' as const,
+            description: `Credit payment from ${paymentCustomer.name}`
+        };
+    }, [paymentCustomer]);
 
     return (
         <div className="space-y-6">
@@ -132,12 +143,7 @@ export function CreditDashboard() {
                     </DialogHeader>
                     {paymentCustomer && (
                         <TransactionForm 
-                            prefill={{ 
-                                customerId: paymentCustomer.id, 
-                                type: 'income', 
-                                category: 'Credit Payment', 
-                                description: `Credit payment from ${paymentCustomer.name}`
-                            }}
+                            prefill={prefillData}
                             onSave={handleSavePayment}
                             onCancel={handleClosePaymentForm}
                         />

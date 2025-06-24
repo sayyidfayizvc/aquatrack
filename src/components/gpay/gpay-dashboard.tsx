@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
@@ -110,6 +111,16 @@ export function GpayDashboard() {
     };
 
     const columns = useMemo(() => getColumns({ onAddPayment: handleOpenPaymentForm }), []);
+    
+    const prefillData = useMemo(() => {
+        if (!paymentCustomer) return undefined;
+        return {
+            customerId: paymentCustomer.id,
+            type: 'income' as const,
+            category: 'GPay Payment' as const,
+            description: `GPay payment from ${paymentCustomer.name}`
+        };
+    }, [paymentCustomer]);
 
     return (
         <div className="space-y-6">
@@ -125,12 +136,7 @@ export function GpayDashboard() {
                     </DialogHeader>
                     {paymentCustomer && (
                         <TransactionForm 
-                            prefill={{ 
-                                customerId: paymentCustomer.id, 
-                                type: 'income', 
-                                category: 'GPay Payment', 
-                                description: `GPay payment from ${paymentCustomer.name}`
-                            }}
+                            prefill={prefillData}
                             onSave={handleSavePayment}
                             onCancel={handleClosePaymentForm}
                         />

@@ -57,29 +57,25 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
         loadCustomers();
     }, [toast]);
     
-    const defaultValues = isEditMode && initialData ? {
-        ...initialData,
-        date: new Date(initialData.date),
-    } : {
-        date: new Date(),
-        description: "",
-        type: "expense" as "income" | "expense",
-        category: "Other" as const,
-        amount: 0,
-        customerId: undefined,
-        ...prefill,
-    };
-
     const form = useForm<FormValues>({
         resolver: zodResolver(formSchema),
-        defaultValues,
     });
 
-     useEffect(() => {
-        if(prefill) {
-            form.reset(defaultValues);
-        }
-    }, [prefill, form, defaultValues]);
+    useEffect(() => {
+        const defaultValues = initialData ? {
+            ...initialData,
+            date: new Date(initialData.date),
+        } : {
+            date: new Date(),
+            description: "",
+            type: "expense" as const,
+            category: "Other" as const,
+            amount: 0,
+            customerId: undefined,
+            ...prefill,
+        };
+        form.reset(defaultValues);
+    }, [initialData, prefill, form.reset]);
 
 
     const watchedCategory = form.watch("category");
