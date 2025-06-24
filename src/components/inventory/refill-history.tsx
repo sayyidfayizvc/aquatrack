@@ -34,9 +34,14 @@ interface RefillHistoryProps {
 const formSchema = refillEntrySchema.omit({ id: true });
 type FormValues = z.infer<typeof formSchema>;
 
+const VISIBLE_ITEMS_INCREMENT = 5;
+
 export function RefillHistory({ history, onSave, onUpdate }: RefillHistoryProps) {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [editingEntry, setEditingEntry] = useState<RefillEntry | null>(null);
+    const [visibleCount, setVisibleCount] = useState(VISIBLE_ITEMS_INCREMENT);
+
+    const sortedHistory = history.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
     const form = useForm<FormValues>({
         resolver: zodResolver(formSchema),
@@ -167,49 +172,58 @@ export function RefillHistory({ history, onSave, onUpdate }: RefillHistoryProps)
                         </Form>
                     </DialogContent>
                 </Dialog>
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Date</TableHead>
-                            <TableHead>Cans</TableHead>
-                            <TableHead>Total Cost</TableHead>
-                            <TableHead>Paid</TableHead>
-                            <TableHead className="text-right">Actions</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {history.length > 0 ? (
-                            history.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(item => (
-                                <TableRow key={item.id}>
-                                    <TableCell>{format(new Date(item.date), "dd/MM/yyyy")}</TableCell>
-                                    <TableCell>{item.cans}</TableCell>
-                                    <TableCell>{new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(item.cans * item.pricePerCan)}</TableCell>
-                                    <TableCell>{item.paid ? "Yes" : "No"}</TableCell>
-                                    <TableCell className="text-right">
-                                        <DropdownMenu>
-                                          <DropdownMenuTrigger asChild>
-                                            <Button variant="ghost" className="h-8 w-8 p-0">
-                                              <span className="sr-only">Open menu</span>
-                                              <MoreHorizontal className="h-4 w-4" />
-                                            </Button>
-                                          </DropdownMenuTrigger>
-                                          <DropdownMenuContent align="end">
-                                            <DropdownMenuItem onClick={() => handleOpenDialog(item)}>
-                                                <Pencil className="mr-2 h-4 w-4" />
-                                                Edit
-                                            </DropdownMenuItem>
-                                          </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    </TableCell>
-                                </TableRow>
-                            ))
-                        ) : (
+                <div className="space-y-4">
+                    <Table>
+                        <TableHeader>
                             <TableRow>
-                                <TableCell colSpan={5} className="text-center">No refill history.</TableCell>
+                                <TableHead>Date</TableHead>
+                                <TableHead>Cans</TableHead>
+                                <TableHead>Total Cost</TableHead>
+                                <TableHead>Paid</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
                             </TableRow>
-                        )}
-                    </TableBody>
-                </Table>
+                        </TableHeader>
+                        <TableBody>
+                            {sortedHistory.length > 0 ? (
+                                sortedHistory.slice(0, visibleCount).map(item => (
+                                    <TableRow key={item.id}>
+                                        <TableCell>{format(new Date(item.date), "dd/MM/yyyy")}</TableCell>
+                                        <TableCell>{item.cans}</TableCell>
+                                        <TableCell>{new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(item.cans * item.pricePerCan)}</TableCell>
+                                        <TableCell>{item.paid ? "Yes" : "No"}</TableCell>
+                                        <TableCell className="text-right">
+                                            <DropdownMenu>
+                                              <DropdownMenuTrigger asChild>
+                                                <Button variant="ghost" className="h-8 w-8 p-0">
+                                                  <span className="sr-only">Open menu</span>
+                                                  <MoreHorizontal className="h-4 w-4" />
+                                                </Button>
+                                              </DropdownMenuTrigger>
+                                              <DropdownMenuContent align="end">
+                                                <DropdownMenuItem onClick={() => handleOpenDialog(item)}>
+                                                    <Pencil className="mr-2 h-4 w-4" />
+                                                    Edit
+                                                </DropdownMenuItem>
+                                              </DropdownMenuContent>
+                                            </DropdownMenu>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={5} className="text-center">No refill history.</TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                    {sortedHistory.length > visibleCount && (
+                        <div className="text-center">
+                            <Button variant="secondary" onClick={() => setVisibleCount(prev => prev + VISIBLE_ITEMS_INCREMENT)}>
+                                Show More
+                            </Button>
+                        </div>
+                    )}
+                </div>
             </CardContent>
         </Card>
     );
