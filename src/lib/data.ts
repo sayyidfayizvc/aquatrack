@@ -11,7 +11,7 @@ export const customers: Customer[] = [
 export const dailyReports: DailyReport[] = [
     {
         id: "REP001",
-        date: new Date("2024-07-23"),
+        date: new Date(2024, 6, 23),
         salesmanName: "Ramesh",
         cashSaleCans: 50,
         loadedCans: 100,
@@ -26,7 +26,7 @@ export const dailyReports: DailyReport[] = [
     },
     {
         id: "REP002",
-        date: new Date("2024-07-23"),
+        date: new Date(2024, 6, 23),
         salesmanName: "Suresh",
         cashSaleCans: 40,
         loadedCans: 80,
@@ -41,7 +41,7 @@ export const dailyReports: DailyReport[] = [
     },
     {
         id: "REP003",
-        date: new Date("2024-07-22"),
+        date: new Date(2024, 6, 22),
         salesmanName: "Ramesh",
         cashSaleCans: 60,
         loadedCans: 110,

@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useMemo, useState } from "react"
@@ -20,14 +19,17 @@ import { cn } from "@/lib/utils"
 const allReports = z.array(reportSchema).parse(dailyReports)
 
 export default function ReportsPage() {
-  const [date, setDate] = useState<Date>(new Date())
+  const [date, setDate] = useState<Date | undefined>(new Date())
 
   const filteredReports = useMemo(() => {
+    if (!date) {
+      return allReports
+    }
     return allReports.filter(report => {
-        const reportDate = new Date(report.date);
+        const reportDate = report.date;
         return reportDate.getMonth() === date.getMonth() && reportDate.getFullYear() === date.getFullYear();
     });
-  }, [date, allReports]);
+  }, [date]);
 
   return (
     <div className="p-4 md:p-8">
@@ -55,7 +57,7 @@ export default function ReportsPage() {
                       <Calendar
                         mode="single"
                         selected={date}
-                        onSelect={(d) => d && setDate(d)}
+                        onSelect={setDate}
                         initialFocus
                       />
                     </PopoverContent>
