@@ -1,3 +1,4 @@
+
 "use client";
 
 import { z } from "zod";
@@ -60,11 +61,11 @@ export function InventoryStats({ stats, onSave }: InventoryStatsProps) {
                     </div>
                      <div className="p-4 bg-secondary rounded-lg">
                         <p className="text-sm text-muted-foreground">With Customers</p>
-                        <p className="text-2xl font-bold text-blue-600">{stats.cansWithCustomers}</p>
+                        <p className="text-2xl font-bold text-accent">{stats.cansWithCustomers}</p>
                     </div>
                     <div className="p-4 bg-secondary rounded-lg">
                         <p className="text-sm text-muted-foreground">Damaged</p>
-                        <p className="text-2xl font-bold text-red-600">{stats.damagedCans}</p>
+                        <p className="text-2xl font-bold text-destructive">{stats.damagedCans}</p>
                     </div>
                 </div>
                 

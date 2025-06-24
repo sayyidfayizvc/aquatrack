@@ -1,6 +1,6 @@
 
 import { db } from './firebase';
-import { collection, getDocs, getDoc, doc, addDoc, setDoc, deleteDoc, query, where } from 'firebase/firestore';
+import { collection, getDocs, getDoc, doc, addDoc, setDoc, deleteDoc, query, where, type Query } from 'firebase/firestore';
 import { z } from "zod";
 
 import { type Customer, customerSchema } from "@/components/customers/schema";
@@ -23,6 +23,13 @@ async function getCollection<T>(collectionName: string, schema: z.ZodType<T>): P
     const items = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
     return schema.array().parse(items);
 }
+
+async function getCollectionWithQuery<T>(q: Query, schema: z.ZodType<T>): Promise<T[]> {
+    const snapshot = await getDocs(q);
+    const items = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
+    return schema.array().parse(items);
+}
+
 
 async function saveDocument<T extends { id: string }>(collectionName: string, item: T, newIdPrefix: string): Promise<T> {
     const isNew = item.id.startsWith(newIdPrefix);
@@ -47,7 +54,15 @@ export const saveCustomer = (customer: Customer): Promise<Customer> => saveDocum
 export const deleteCustomer = (id: string): Promise<void> => deleteDocument('customers', id);
 
 // --- Report Functions ---
-export const getReports = (): Promise<Report[]> => getCollection('reports', reportSchema);
+export const getReports = (options?: { startDate?: Date, endDate?: Date }): Promise<Report[]> => {
+    const reportsRef = collection(db, 'reports');
+    if (options?.startDate && options?.endDate) {
+        const q = query(reportsRef, where('date', '>=', options.startDate), where('date', '<=', options.endDate));
+        return getCollectionWithQuery(q, reportSchema);
+    }
+    const q = query(reportsRef);
+    return getCollectionWithQuery(q, reportSchema);
+};
 export const saveReport = (report: Report): Promise<Report> => saveDocument('reports', report, 'REP_NEW');
 export const deleteReport = (id: string): Promise<void> => deleteDocument('reports', id);
 

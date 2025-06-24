@@ -1,3 +1,4 @@
+
 "use client"
 
 import { ColumnDef } from "@tanstack/react-table"
@@ -40,7 +41,7 @@ export const getColumns = ({ onEdit, onDelete }: GetColumnsProps): ColumnDef<Tra
     cell: ({ row }) => {
         const type = row.getValue("type") as string;
         const variant = type === 'income' ? 'secondary' : 'outline';
-        return <Badge variant={variant} className={`capitalize ${type === 'income' ? 'text-green-700 border-green-300' : 'text-red-700 border-red-300'}`}>{type}</Badge>
+        return <Badge variant={variant} className="capitalize">{type}</Badge>
     }
   },
   {

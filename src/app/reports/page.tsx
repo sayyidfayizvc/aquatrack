@@ -3,7 +3,7 @@
 
 import { useMemo, useState, useEffect, useCallback } from "react"
 import { Download, CalendarIcon } from "lucide-react"
-import { format } from "date-fns"
+import { format, startOfMonth, endOfMonth } from "date-fns"
 
 import { getColumns } from "@/components/reports/columns"
 import { DataTable } from "@/components/reports/data-table"
@@ -33,7 +33,7 @@ import { Loader } from "@/components/ui/loader"
 
 export default function ReportsPage() {
   const [date, setDate] = useState<Date | undefined>(new Date())
-  const [allReports, setAllReports] = useState<Report[]>([])
+  const [monthlyReports, setMonthlyReports] = useState<Report[]>([])
   const [allCustomers, setAllCustomers] = useState<Customer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -49,10 +49,18 @@ export default function ReportsPage() {
   const { toast } = useToast();
 
   const refreshData = useCallback(async () => {
+    if (!date) return;
     setIsLoading(true);
     try {
-        const [reports, customers] = await Promise.all([getReports(), getCustomers()]);
-        setAllReports(reports);
+        const startDate = startOfMonth(date);
+        const endDate = endOfMonth(date);
+        
+        const [reports, customers] = await Promise.all([
+            getReports({ startDate, endDate }), 
+            getCustomers()
+        ]);
+        
+        setMonthlyReports(reports);
         setAllCustomers(customers);
     } catch (error) {
         toast({
@@ -63,7 +71,7 @@ export default function ReportsPage() {
     } finally {
         setIsLoading(false);
     }
-  }, [toast]);
+  }, [toast, date]);
 
   useEffect(() => {
     refreshData();
@@ -106,22 +114,68 @@ export default function ReportsPage() {
         setReportToDelete(undefined);
     }
   }
+  
+  const handleExport = () => {
+        if (monthlyReports.length === 0) {
+            toast({
+                title: "No Data to Export",
+                description: "There are no reports for the selected month to export.",
+                variant: "destructive"
+            });
+            return;
+        }
+
+        const headers = [
+            "ID", "Date", "Salesman", "Cans Loaded", "Empties Returned", "Balance Cash",
+            "Food Expense", "Diesel Expense", "Commission", "Cash Sale Cans", 
+            "Credit Sales (Customer;Cans)", "GPay Sales (Customer;Cans;Amount)", "Credit Returns (Customer;Cans)"
+        ];
+        
+        const customerMap = new Map(allCustomers.map(c => [c.id, c.name]));
+        
+        const toCsvRow = (report: Report) => [
+            report.id,
+            format(new Date(report.date), "yyyy-MM-dd"),
+            report.salesmanName,
+            report.loadedCans,
+            report.emptyCansReturned,
+            report.balanceCashReturned,
+            report.foodExpense,
+            report.dieselExpense,
+            report.commissionPaid,
+            report.cashSaleCans,
+            `"${report.creditSales.map(s => `${customerMap.get(s.customerId) || s.customerId};${s.cans}`).join('|')}"`,
+            `"${report.gpaySales.map(s => `${customerMap.get(s.customerId) || s.customerId};${s.cans};${s.amount}`).join('|')}"`,
+            `"${report.creditReturns.map(r => `${customerMap.get(r.customerId) || r.customerId};${r.cans}`).join('|')}"`,
+        ].join(',');
+
+        const csvContent = [
+            headers.join(','),
+            ...monthlyReports.map(toCsvRow)
+        ].join('\n');
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        const monthName = date ? format(date, "MMMM-yyyy") : "reports";
+        link.href = url;
+        link.setAttribute('download', `AquaTrack_Reports_${monthName}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        
+        toast({
+            title: "Export Successful",
+            description: "Your monthly report has been downloaded.",
+        });
+    };
 
   const columns = useMemo(() => getColumns({ 
       onEdit: handleEdit, 
       onViewDetails: handleViewDetails, 
       onDelete: handleDelete 
     }), [handleEdit, handleViewDetails, handleDelete]);
-
-  const filteredReports = useMemo(() => {
-    if (!date) {
-      return allReports
-    }
-    return allReports.filter(report => {
-        const reportDate = new Date(report.date);
-        return reportDate.getUTCMonth() === date.getUTCMonth() && reportDate.getUTCFullYear() === date.getUTCFullYear();
-    });
-  }, [date, allReports]);
 
   return (
     <div className="p-4 md:p-8">
@@ -154,13 +208,13 @@ export default function ReportsPage() {
                       />
                     </PopoverContent>
                 </Popover>
-                <Button>
+                <Button onClick={handleExport}>
                     <Download className="mr-2 h-4 w-4" />
                     Download Monthly Report
                 </Button>
             </div>
         </div>
-        {isLoading ? <Loader /> : <DataTable columns={columns} data={filteredReports} />}
+        {isLoading ? <Loader /> : <DataTable columns={columns} data={monthlyReports} />}
       </div>
 
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
