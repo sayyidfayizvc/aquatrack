@@ -1,0 +1,88 @@
+
+"use client";
+
+import { Report } from "@/components/reports/schema";
+import { Customer } from "@/components/customers/schema";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+
+interface ReportDetailsProps {
+    report: Report;
+    customers: Customer[];
+}
+
+const formatCurrency = (amount: number) => new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+}).format(amount);
+
+export function ReportDetails({ report, customers }: ReportDetailsProps) {
+    const getCustomerName = (id: string) => {
+        return customers.find(c => c.id === id)?.name || "Unknown Customer";
+    }
+
+    const totalCreditCans = report.creditSales.reduce((sum, sale) => sum + sale.cans, 0);
+    const totalGpayCans = report.gpaySales.reduce((sum, sale) => sum + sale.cans, 0);
+    const totalCansSold = report.cashSaleCans + totalCreditCans + totalGpayCans;
+
+    return (
+        <div className="space-y-4 text-sm">
+             <Card>
+                <CardHeader>
+                    <CardTitle>Summary</CardTitle>
+                </CardHeader>
+                <CardContent className="grid grid-cols-2 gap-4">
+                    <div><span className="font-semibold">Date:</span> {new Date(report.date).toLocaleDateString()}</div>
+                    <div><span className="font-semibold">Salesman:</span> {report.salesmanName}</div>
+                    <div><span className="font-semibold">Cans Loaded:</span> {report.loadedCans}</div>
+                    <div><span className="font-semibold">Empties Returned:</span> {report.emptyCansReturned}</div>
+                    <div><span className="font-semibold">Total Cans Sold:</span> {totalCansSold}</div>
+                    <div><span className="font-semibold">Balance Returned:</span> {formatCurrency(report.balanceCashReturned)}</div>
+                </CardContent>
+            </Card>
+
+            <div className="grid md:grid-cols-2 gap-4">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Sales Breakdown</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                        <div className="flex justify-between"><span>Cash Sale Cans:</span> <span>{report.cashSaleCans}</span></div>
+                        <Separator />
+                        <h4 className="font-semibold pt-2">Credit Sales ({totalCreditCans} cans)</h4>
+                        {report.creditSales.length > 0 ? (
+                            report.creditSales.map((sale, i) => (
+                                <div key={i} className="flex justify-between"><span>{getCustomerName(sale.customerId)}:</span> <span>{sale.cans} cans</span></div>
+                            ))
+                        ) : <p className="text-muted-foreground">No credit sales.</p>}
+                        <Separator />
+                        <h4 className="font-semibold pt-2">GPay Sales ({totalGpayCans} cans)</h4>
+                        {report.gpaySales.length > 0 ? (
+                            report.gpaySales.map((sale, i) => (
+                                <div key={i} className="flex justify-between"><span>{getCustomerName(sale.customerId)}:</span> <span>{sale.cans} cans</span></div>
+                            ))
+                        ) : <p className="text-muted-foreground">No GPay sales.</p>}
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Expenses & Returns</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                        <div className="flex justify-between"><span>Food Expense:</span> <span>{formatCurrency(report.foodExpense)}</span></div>
+                         <div className="flex justify-between"><span>Diesel Expense:</span> <span>{formatCurrency(report.dieselExpense)}</span></div>
+                        <div className="flex justify-between"><span>Commission Paid:</span> <span>{formatCurrency(report.commissionPaid)}</span></div>
+                        <Separator />
+                         <h4 className="font-semibold pt-2">Credit Returns</h4>
+                        {report.creditReturns.length > 0 ? (
+                            report.creditReturns.map((cr, i) => (
+                                <div key={i} className="flex justify-between"><span>{getCustomerName(cr.customerId)}:</span> <span>{cr.cans} cans</span></div>
+                            ))
+                        ) : <p className="text-muted-foreground">No credit returns.</p>}
+                    </CardContent>
+                </Card>
+            </div>
+        </div>
+    )
+}

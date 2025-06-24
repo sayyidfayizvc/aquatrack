@@ -1,3 +1,4 @@
+
 "use client"
 
 import { ColumnDef } from "@tanstack/react-table"
@@ -10,7 +11,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -25,9 +25,11 @@ const getTotalCansSold = (row: Report) => {
 
 type GetColumnsProps = {
   onEdit: (report: Report) => void;
+  onDelete: (report: Report) => void;
+  onViewDetails: (report: Report) => void;
 }
 
-export const getColumns = ({ onEdit }: GetColumnsProps): ColumnDef<Report>[] => [
+export const getColumns = ({ onEdit, onDelete, onViewDetails }: GetColumnsProps): ColumnDef<Report>[] => [
   {
     id: "select",
     header: ({ table }) => (
@@ -105,9 +107,9 @@ export const getColumns = ({ onEdit }: GetColumnsProps): ColumnDef<Report>[] => 
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuItem>View Details</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onViewDetails(report)}>View Details</DropdownMenuItem>
             <DropdownMenuItem onClick={() => onEdit(report)}>Edit Report</DropdownMenuItem>
-            <DropdownMenuItem className="text-destructive">Delete Report</DropdownMenuItem>
+            <DropdownMenuItem className="text-destructive" onClick={() => onDelete(report)}>Delete Report</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       )

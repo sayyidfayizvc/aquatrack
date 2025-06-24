@@ -1,6 +1,7 @@
+
 "use client"
 
-import { useMemo, useState, useEffect } from "react"
+import { useMemo, useState, useEffect, useCallback } from "react"
 import { z } from "zod"
 import { Download, CalendarIcon } from "lucide-react"
 import { format } from "date-fns"
@@ -8,13 +9,26 @@ import { format } from "date-fns"
 import { getColumns } from "@/components/reports/columns"
 import { DataTable } from "@/components/reports/data-table"
 import { reportSchema, type Report } from "@/components/reports/schema"
-import { dailyReports } from "@/lib/data"
+import { dailyReports, customers as allCustomers } from "@/lib/data"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
 import { cn } from "@/lib/utils"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DailyReportForm } from "@/components/entry/daily-report-form"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { useToast } from "@/hooks/use-toast"
+import { ReportDetails } from "@/components/reports/report-details"
+
 
 function getStoredReports(): Report[] {
     if (typeof window === "undefined") {
@@ -46,6 +60,14 @@ export default function ReportsPage() {
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [editingReport, setEditingReport] = useState<Report | undefined>();
 
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [reportToDelete, setReportToDelete] = useState<Report | undefined>();
+
+  const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
+  const [reportToView, setReportToView] = useState<Report | undefined>();
+
+  const { toast } = useToast();
+
   const refreshReports = () => {
     setAllReports(getStoredReports());
   }
@@ -54,12 +76,44 @@ export default function ReportsPage() {
     refreshReports();
   }, []);
 
-  const handleEdit = (report: Report) => {
+  const handleEdit = useCallback((report: Report) => {
     setEditingReport(report);
     setIsEditDialogOpen(true);
+  }, []);
+
+  const handleViewDetails = useCallback((report: Report) => {
+    setReportToView(report);
+    setIsViewDialogOpen(true);
+  }, []);
+
+  const handleDelete = useCallback((report: Report) => {
+    setReportToDelete(report);
+    setIsDeleteDialogOpen(true);
+  }, []);
+  
+  const handleConfirmDelete = () => {
+    if (!reportToDelete) return;
+    
+    const storedData = localStorage.getItem("dailyReports");
+    if (storedData) {
+        let reports = z.array(reportSchema).parse(JSON.parse(storedData));
+        reports = reports.filter(r => r.id !== reportToDelete.id);
+        localStorage.setItem("dailyReports", JSON.stringify(reports));
+        refreshReports();
+        toast({
+            title: "Report Deleted",
+            description: `Report for ${reportToDelete.salesmanName} on ${format(new Date(reportToDelete.date), "PPP")} has been deleted.`
+        });
+    }
+    setIsDeleteDialogOpen(false);
+    setReportToDelete(undefined);
   }
 
-  const columns = useMemo(() => getColumns({ onEdit: handleEdit }), []);
+  const columns = useMemo(() => getColumns({ 
+      onEdit: handleEdit, 
+      onViewDetails: handleViewDetails, 
+      onDelete: handleDelete 
+    }), [handleEdit, handleViewDetails, handleDelete]);
 
   const filteredReports = useMemo(() => {
     if (!date) {
@@ -127,6 +181,34 @@ export default function ReportsPage() {
             )}
         </DialogContent>
       </Dialog>
+      
+      <Dialog open={isViewDialogOpen} onOpenChange={setIsViewDialogOpen}>
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+                <DialogTitle>Report Details</DialogTitle>
+            </DialogHeader>
+            {reportToView && (
+                 <ReportDetails report={reportToView} customers={allCustomers} />
+            )}
+        </DialogContent>
+      </Dialog>
+      
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    This action cannot be undone. This will permanently delete the report.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleConfirmDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                    Delete
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
