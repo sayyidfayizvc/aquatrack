@@ -1,28 +1,17 @@
+
 import { z } from "zod";
 import { type Report, reportSchema } from "@/components/reports/schema";
 
-// Schema for a single can refill purchase
-export const refillEntrySchema = z.object({
-    id: z.string(),
-    date: z.preprocess((arg) => {
-        if (typeof arg == "string" || arg instanceof Date) return new Date(arg);
-    }, z.date()),
-    cans: z.coerce.number().positive("Must be a positive number"),
-    pricePerCan: z.coerce.number().min(0, "Price cannot be negative"),
-    paid: z.boolean(),
-});
-export type RefillEntry = z.infer<typeof refillEntrySchema>;
-
-
-// Schema for a single item purchase (dispenser/stand)
+// Schema for a single item purchase (can/dispenser/stand)
 export const itemPurchaseSchema = z.object({
     id: z.string(),
     date: z.preprocess((arg) => {
         if (typeof arg == "string" || arg instanceof Date) return new Date(arg);
     }, z.date()),
-    itemType: z.enum(['dispenser', 'stand']),
+    itemType: z.enum(['can', 'dispenser', 'stand']),
     quantity: z.coerce.number().positive("Must be a positive number"),
     totalCost: z.coerce.number().min(0, "Cost cannot be negative"),
+    paid: z.boolean(),
 });
 export type ItemPurchase = z.infer<typeof itemPurchaseSchema>;
 
@@ -37,7 +26,6 @@ export const inventoryStateSchema = z.object({
 export type InventoryState = z.infer<typeof inventoryStateSchema>;
 
 const INVENTORY_STATE_KEY = "inventoryState";
-const REFILL_HISTORY_KEY = "refillHistory";
 const ITEM_PURCHASE_HISTORY_KEY = "itemPurchaseHistory";
 
 // --- LocalStorage Functions ---
@@ -62,24 +50,6 @@ export function getStoredInventoryState(): InventoryState {
 export function saveInventoryState(state: InventoryState) {
     if (typeof window === "undefined") return;
     localStorage.setItem(INVENTORY_STATE_KEY, JSON.stringify(state));
-}
-
-export function getStoredRefillHistory(): RefillEntry[] {
-    if (typeof window === "undefined") return [];
-    const storedData = localStorage.getItem(REFILL_HISTORY_KEY);
-    if (storedData) {
-        try {
-            return z.array(refillEntrySchema).parse(JSON.parse(storedData));
-        } catch (e) {
-            console.error("Error parsing refill history, returning empty list.", e);
-        }
-    }
-    return [];
-}
-
-export function saveRefillHistory(history: RefillEntry[]) {
-    if (typeof window === "undefined") return;
-    localStorage.setItem(REFILL_HISTORY_KEY, JSON.stringify(history));
 }
 
 export function getStoredItemPurchaseHistory(): ItemPurchase[] {

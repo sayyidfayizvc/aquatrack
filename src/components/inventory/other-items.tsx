@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -5,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { format } from "date-fns";
-import { PlusCircle, CalendarIcon, MoreHorizontal, Pencil, GanttChart } from "lucide-react";
+import { PlusCircle, CalendarIcon, MoreHorizontal, Pencil } from "lucide-react";
 
 import { ItemPurchase, itemPurchaseSchema } from "@/lib/inventory";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -18,9 +19,10 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
-interface OtherItemsProps {
+interface ItemPurchasesProps {
     items: {
         dispensers: number;
         stands: number;
@@ -33,7 +35,7 @@ interface OtherItemsProps {
 const formSchema = itemPurchaseSchema.omit({ id: true });
 type FormValues = z.infer<typeof formSchema>;
 
-export function OtherItems({ items, history, onSavePurchase, onUpdatePurchase }: OtherItemsProps) {
+export function ItemPurchases({ items, history, onSavePurchase, onUpdatePurchase }: ItemPurchasesProps) {
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [editingEntry, setEditingEntry] = useState<ItemPurchase | null>(null);
 
@@ -50,9 +52,10 @@ export function OtherItems({ items, history, onSavePurchase, onUpdatePurchase }:
         } else {
             form.reset({
                 date: new Date(),
-                itemType: 'dispenser',
+                itemType: 'can',
                 quantity: 1,
                 totalCost: 0,
+                paid: true,
             });
         }
     }, [editingEntry, form]);
@@ -75,8 +78,8 @@ export function OtherItems({ items, history, onSavePurchase, onUpdatePurchase }:
         <Card>
             <CardHeader className="flex flex-row items-start justify-between">
                 <div>
-                    <CardTitle>Other Items</CardTitle>
-                    <CardDescription>Manage stock of dispensers and stands.</CardDescription>
+                    <CardTitle>Item Purchases</CardTitle>
+                    <CardDescription>Log purchases of cans, dispensers, and stands.</CardDescription>
                 </div>
                 <Button size="sm" onClick={() => handleOpenDialog(null)}>
                     <PlusCircle className="mr-2 h-4 w-4" />
@@ -121,6 +124,7 @@ export function OtherItems({ items, history, onSavePurchase, onUpdatePurchase }:
                                         <Select onValueChange={field.onChange} defaultValue={field.value}>
                                             <FormControl><SelectTrigger><SelectValue placeholder="Select an item" /></SelectTrigger></FormControl>
                                             <SelectContent>
+                                                <SelectItem value="can">Can</SelectItem>
                                                 <SelectItem value="dispenser">Dispenser</SelectItem>
                                                 <SelectItem value="stand">Stand</SelectItem>
                                             </SelectContent>
@@ -135,6 +139,15 @@ export function OtherItems({ items, history, onSavePurchase, onUpdatePurchase }:
                                     <FormItem><FormLabel>Total Cost (₹)</FormLabel>
                                     <FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)}
                                 />
+                                <FormField control={form.control} name="paid" render={({ field }) => (
+                                    <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                                        <div className="space-y-0.5">
+                                            <FormLabel>Paid</FormLabel>
+                                            <p className="text-xs text-muted-foreground">Have you paid for this purchase?</p>
+                                        </div>
+                                        <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
+                                    </FormItem>
+                                )} />
                                 <Button type="submit" className="w-full">{editingEntry ? 'Save Changes' : 'Save Purchase'}</Button>
                             </form>
                         </Form>
@@ -150,6 +163,7 @@ export function OtherItems({ items, history, onSavePurchase, onUpdatePurchase }:
                                 <TableHead>Item</TableHead>
                                 <TableHead>Qty</TableHead>
                                 <TableHead>Cost</TableHead>
+                                <TableHead>Paid</TableHead>
                                 <TableHead className="text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -161,6 +175,7 @@ export function OtherItems({ items, history, onSavePurchase, onUpdatePurchase }:
                                         <TableCell className="capitalize">{item.itemType}</TableCell>
                                         <TableCell>{item.quantity}</TableCell>
                                         <TableCell>{new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(item.totalCost)}</TableCell>
+                                        <TableCell>{item.paid ? "Yes" : "No"}</TableCell>
                                         <TableCell className="text-right">
                                             <DropdownMenu>
                                                 <DropdownMenuTrigger asChild><Button variant="ghost" className="h-8 w-8 p-0"><span className="sr-only">Open menu</span><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
@@ -172,7 +187,7 @@ export function OtherItems({ items, history, onSavePurchase, onUpdatePurchase }:
                                     </TableRow>
                                 ))
                             ) : (
-                                <TableRow><TableCell colSpan={5} className="text-center">No purchase history.</TableCell></TableRow>
+                                <TableRow><TableCell colSpan={6} className="text-center">No purchase history.</TableCell></TableRow>
                             )}
                         </TableBody>
                     </Table>
