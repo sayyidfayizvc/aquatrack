@@ -188,6 +188,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
           <Button
             variant="outline"
             role="combobox"
+            aria-expanded={open}
             className={cn(
               "w-full justify-between",
               !field.value && "text-muted-foreground"
@@ -210,11 +211,11 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
             <CommandGroup>
               {customers.map((c) => (
                 <CommandItem
-                  value={c.name}
+                  value={c.id}
                   key={c.id}
-                  onSelect={() => {
-                    form.setValue(fieldName, c.id)
-                    setOpen(false)
+                  onSelect={(currentValue) => {
+                    form.setValue(fieldName, currentValue);
+                    setOpen(false);
                   }}
                 >
                   <Check
@@ -537,11 +538,6 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                         type="number"
                         placeholder="e.g., 1200"
                         {...field}
-                        value={field.value ?? ''}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          field.onChange(val === '' ? undefined : parseFloat(val));
-                        }}
                       />
                     </FormControl>
                     <FormMessage />
