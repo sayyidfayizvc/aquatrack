@@ -12,11 +12,17 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
-import { MoreHorizontal } from "lucide-react"
+import { MoreHorizontal, Power, PowerOff, Pencil, Trash2 } from "lucide-react"
 
 import { Customer } from "./schema"
 
-export const columns: ColumnDef<Customer>[] = [
+type GetColumnsProps = {
+  onEdit: (customer: Customer) => void;
+  onDelete: (customer: Customer) => void;
+  onToggleStatus: (customer: Customer) => void;
+};
+
+export const getColumns = ({ onEdit, onDelete, onToggleStatus }: GetColumnsProps): ColumnDef<Customer>[] => [
   {
     id: "select",
     header: ({ table }) => (
@@ -90,14 +96,19 @@ export const columns: ColumnDef<Customer>[] = [
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuItem
-              onClick={() => navigator.clipboard.writeText(customer.id)}
-            >
-              Copy customer ID
+            <DropdownMenuItem onClick={() => onEdit(customer)}>
+                <Pencil className="mr-2 h-4 w-4" />
+                Edit customer
+            </DropdownMenuItem>
+             <DropdownMenuItem onClick={() => onToggleStatus(customer)}>
+                {customer.active ? <PowerOff className="mr-2 h-4 w-4" /> : <Power className="mr-2 h-4 w-4" />}
+                {customer.active ? "Set as Inactive" : "Set as Active"}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>Edit customer</DropdownMenuItem>
-            <DropdownMenuItem className="text-destructive">Delete customer</DropdownMenuItem>
+            <DropdownMenuItem className="text-destructive" onClick={() => onDelete(customer)}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                Delete customer
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       )

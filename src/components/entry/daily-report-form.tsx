@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm } from "react-hook-form";
 import * as z from "zod";
@@ -32,9 +32,10 @@ import { Calendar } from "@/components/ui/calendar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
-import { customers } from "@/lib/data";
+import { customers as seedCustomers } from "@/lib/data";
 import { useToast } from "@/hooks/use-toast";
 import { reportSchema, type Report } from "@/components/reports/schema";
+import { customerSchema, type Customer } from "@/components/customers/schema";
 
 const reportFormSchema = z.object({
   date: z.date({
@@ -90,6 +91,23 @@ function saveReport(report: Report) {
     localStorage.setItem("dailyReports", JSON.stringify(reports));
 }
 
+function getStoredCustomers(): Customer[] {
+    if (typeof window === "undefined") {
+        return seedCustomers;
+    }
+    const storedData = localStorage.getItem("customers");
+    if (storedData) {
+        try {
+            return z.array(customerSchema).parse(JSON.parse(storedData));
+        } catch (e) {
+            console.error("Error parsing customers from localStorage, using seed data.", e);
+            return seedCustomers;
+        }
+    }
+    return seedCustomers;
+}
+
+
 type DailyReportFormProps = {
     initialData?: Report;
     onSuccess?: () => void;
@@ -97,7 +115,13 @@ type DailyReportFormProps = {
 
 export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps) {
   const { toast } = useToast();
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const isEditMode = !!initialData;
+
+  useEffect(() => {
+    const activeCustomers = getStoredCustomers().filter(c => c.active);
+    setCustomers(activeCustomers);
+  }, []);
 
   const defaultValues = isEditMode && initialData ? {
     ...initialData,
@@ -160,7 +184,15 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     });
     
     if (!isEditMode) {
-        form.reset();
+        form.reset({
+            ...defaultValues, 
+            date: new Date(),
+            salesmanName: "",
+            creditSales: [],
+            gpaySales: [],
+            creditReturns: []
+        });
+
     }
     
     onSuccess?.();
