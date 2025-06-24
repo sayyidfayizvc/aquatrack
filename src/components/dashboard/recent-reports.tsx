@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Report } from "@/components/reports/schema";
 import { Customer } from "@/components/customers/schema";
-import { getStoredCustomers, getStoredReports } from "@/lib/storage";
+import { getCustomers, getStoredReports } from "@/lib/storage";
 
 interface RecentReport {
     salesman: string;
@@ -17,35 +17,42 @@ export function RecentReports() {
     const [recentReports, setRecentReports] = useState<RecentReport[]>([]);
 
     useEffect(() => {
-        const allReports = getStoredReports();
-        const customers = getStoredCustomers();
+        async function fetchData() {
+            const allReports = getStoredReports();
+            try {
+                const customers = await getCustomers();
+                const customerPriceMap = new Map(customers.map(c => [c.id, c.pricePerCan]));
+                
+                const processedReports = allReports.map(report => {
+                    const creditRevenue = report.creditSales.reduce((acc, sale) => {
+                        const price = customerPriceMap.get(sale.customerId) || 0;
+                        return acc + (sale.cans * price);
+                    }, 0);
+                    const gpayRevenue = report.gpaySales.reduce((acc, sale) => {
+                        const price = customerPriceMap.get(sale.customerId) || 0;
+                        return acc + (sale.cans * price);
+                    }, 0);
+                    
+                    // Note: Total revenue calculation currently excludes cash sales 
+                    // as there's no per-can price available for them in the data.
+                    const totalRevenue = creditRevenue + gpayRevenue;
 
-        const customerPriceMap = new Map(customers.map(c => [c.id, c.pricePerCan]));
+                    return {
+                        date: new Date(report.date),
+                        salesman: report.salesmanName,
+                        totalRevenue: new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(totalRevenue),
+                        netCash: new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(report.balanceCashReturned),
+                    };
+                });
+
+                const sorted = processedReports.sort((a, b) => b.date.getTime() - a.date.getTime());
+                setRecentReports(sorted.slice(0, 5));
+            } catch(error) {
+                console.error("Failed to fetch customers for recent reports", error);
+            }
+        }
         
-        const processedReports = allReports.map(report => {
-            const creditRevenue = report.creditSales.reduce((acc, sale) => {
-                const price = customerPriceMap.get(sale.customerId) || 0;
-                return acc + (sale.cans * price);
-            }, 0);
-            const gpayRevenue = report.gpaySales.reduce((acc, sale) => {
-                const price = customerPriceMap.get(sale.customerId) || 0;
-                return acc + (sale.cans * price);
-            }, 0);
-            
-            // Note: Total revenue calculation currently excludes cash sales 
-            // as there's no per-can price available for them in the data.
-            const totalRevenue = creditRevenue + gpayRevenue;
-
-            return {
-                date: new Date(report.date),
-                salesman: report.salesmanName,
-                totalRevenue: new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(totalRevenue),
-                netCash: new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(report.balanceCashReturned),
-            };
-        });
-
-        const sorted = processedReports.sort((a, b) => b.date.getTime() - a.date.getTime());
-        setRecentReports(sorted.slice(0, 5));
+        fetchData();
 
     }, []);
 

@@ -1,3 +1,4 @@
+
 "use client"
 
 import { useState, useEffect, useMemo, useCallback } from "react"
@@ -20,19 +21,32 @@ import {
 } from "@/components/ui/alert-dialog"
 import { useToast } from "@/hooks/use-toast"
 import { CustomerForm } from "@/components/customers/customer-form"
-import { getStoredCustomers, saveCustomers } from "@/lib/storage"
+import { getCustomers, saveCustomer, deleteCustomer } from "@/lib/storage"
 
 export default function CustomersPage() {
     const [allCustomers, setAllCustomers] = useState<Customer[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
     const [isFormDialogOpen, setIsFormDialogOpen] = useState(false);
     const [editingCustomer, setEditingCustomer] = useState<Customer | undefined>();
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
     const [customerToDelete, setCustomerToDelete] = useState<Customer | undefined>();
     const { toast } = useToast();
 
-    const refreshCustomers = useCallback(() => {
-        setAllCustomers(getStoredCustomers());
-    }, []);
+    const refreshCustomers = useCallback(async () => {
+        setIsLoading(true);
+        try {
+            const customers = await getCustomers();
+            setAllCustomers(customers);
+        } catch (error) {
+            toast({
+                title: "Error fetching customers",
+                description: "Could not load customer data. Please try again.",
+                variant: "destructive",
+            });
+        } finally {
+            setIsLoading(false);
+        }
+    }, [toast]);
     
     useEffect(() => {
         refreshCustomers();
@@ -48,34 +62,59 @@ export default function CustomersPage() {
         setIsFormDialogOpen(false);
     }
 
-    const handleSaveCustomer = (customerData: Customer) => {
-        const newCustomers = [...allCustomers];
-        const existingIndex = newCustomers.findIndex(c => c.id === customerData.id);
-
-        if (existingIndex > -1) {
-            newCustomers[existingIndex] = customerData;
+    const handleSaveCustomer = async (customerData: Customer) => {
+        const isNew = customerData.id.startsWith('CUST_NEW');
+        const originalCustomers = [...allCustomers];
+        
+        // Optimistic UI update
+        const existingIndex = allCustomers.findIndex(c => c.id === customerData.id);
+        if (isNew) {
+            setAllCustomers(prev => [...prev, { ...customerData, id: 'temp-id' }]);
         } else {
-            newCustomers.push(customerData);
+            setAllCustomers(prev => prev.map(c => c.id === customerData.id ? customerData : c));
         }
 
-        saveCustomers(newCustomers);
-        refreshCustomers();
         handleCloseForm();
-        toast({
-            title: existingIndex > -1 ? "Customer Updated" : "Customer Created",
-            description: `Customer "${customerData.name}" has been saved.`,
-        });
+        
+        try {
+            await saveCustomer(customerData);
+            refreshCustomers(); // Re-fetch from sheet to get the final state
+            toast({
+                title: isNew ? "Customer Created" : "Customer Updated",
+                description: `Customer "${customerData.name}" has been saved.`,
+            });
+        } catch (error) {
+            setAllCustomers(originalCustomers); // Revert on error
+            toast({
+                title: "Save failed",
+                description: "Could not save customer to the sheet.",
+                variant: "destructive",
+            });
+        }
     };
     
-    const handleToggleStatus = (customer: Customer) => {
+    const handleToggleStatus = async (customer: Customer) => {
         const updatedCustomer = { ...customer, active: !customer.active };
-        const newCustomers = allCustomers.map(c => c.id === updatedCustomer.id ? updatedCustomer : c);
-        saveCustomers(newCustomers);
-        refreshCustomers();
-        toast({
-            title: "Status Updated",
-            description: `Customer "${customer.name}" is now ${updatedCustomer.active ? 'active' : 'inactive'}.`
-        })
+        const originalCustomers = [...allCustomers];
+        
+        // Optimistic UI update
+        setAllCustomers(prev => prev.map(c => c.id === updatedCustomer.id ? updatedCustomer : c));
+
+        try {
+            await saveCustomer(updatedCustomer);
+            refreshCustomers();
+            toast({
+                title: "Status Updated",
+                description: `Customer "${customer.name}" is now ${updatedCustomer.active ? 'active' : 'inactive'}.`
+            });
+        } catch (error) {
+             setAllCustomers(originalCustomers);
+             toast({
+                title: "Update failed",
+                description: "Could not update customer status.",
+                variant: "destructive",
+            });
+        }
     }
 
     const handleDelete = (customer: Customer) => {
@@ -83,23 +122,37 @@ export default function CustomersPage() {
         setIsDeleteDialogOpen(true);
     };
 
-    const handleConfirmDelete = () => {
+    const handleConfirmDelete = async () => {
         if (!customerToDelete) return;
-        const newCustomers = allCustomers.filter(c => c.id !== customerToDelete.id);
-        saveCustomers(newCustomers);
-        refreshCustomers();
-        toast({
-            title: "Customer Deleted",
-            description: `Customer "${customerToDelete.name}" has been deleted.`,
-            variant: "destructive"
-        });
+
+        const customerId = customerToDelete.id;
+        const customerName = customerToDelete.name;
+        const originalCustomers = [...allCustomers];
+
+        // Optimistic UI update
+        setAllCustomers(prev => prev.filter(c => c.id !== customerId));
         setIsDeleteDialogOpen(false);
-        setCustomerToDelete(undefined);
+
+        try {
+            await deleteCustomer(customerId);
+            toast({
+                title: "Customer Deleted",
+                description: `Customer "${customerName}" has been deleted.`,
+            });
+        } catch (error) {
+            setAllCustomers(originalCustomers);
+            toast({
+                title: "Delete failed",
+                description: "Could not delete customer from the sheet.",
+                variant: "destructive",
+            });
+        } finally {
+            setCustomerToDelete(undefined);
+        }
     };
 
     const handleExport = () => {
-        const customersToExport = getStoredCustomers();
-        if (customersToExport.length === 0) {
+        if (allCustomers.length === 0) {
             toast({
                 title: "No Customers to Export",
                 description: "There is no customer data to export.",
@@ -121,7 +174,7 @@ export default function CustomersPage() {
 
         const csvContent = [
             headers.join(','),
-            ...customersToExport.map(toCsvRow)
+            ...allCustomers.map(toCsvRow)
         ].join('\n');
 
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -165,7 +218,13 @@ export default function CustomersPage() {
                         </Button>
                     </div>
                 </div>
-                <DataTable columns={columns} data={allCustomers} />
+                {isLoading ? (
+                    <div className="flex justify-center items-center h-64">
+                        <p>Loading customers from Google Sheet...</p>
+                    </div>
+                ) : (
+                    <DataTable columns={columns} data={allCustomers} />
+                )}
             </div>
 
             <Dialog open={isFormDialogOpen} onOpenChange={setIsFormDialogOpen}>

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -35,7 +36,7 @@ import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { type Report } from "@/components/reports/schema";
 import { type Customer } from "@/components/customers/schema";
-import { getStoredCustomers, getStoredReports, saveReports } from "@/lib/storage";
+import { getCustomers, getStoredReports, saveReports } from "@/lib/storage";
 
 const reportFormSchema = z.object({
   date: z.date({
@@ -91,9 +92,21 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
   const isEditMode = !!initialData;
 
   useEffect(() => {
-    const activeCustomers = getStoredCustomers().filter(c => c.active);
-    setCustomers(activeCustomers);
-  }, []);
+    async function loadCustomers() {
+        try {
+            const allCustomers = await getCustomers();
+            const activeCustomers = allCustomers.filter(c => c.active);
+            setCustomers(activeCustomers);
+        } catch (error) {
+             toast({
+                title: "Error fetching customers",
+                description: "Could not load customer data for the form.",
+                variant: "destructive",
+            });
+        }
+    }
+    loadCustomers();
+  }, [toast]);
 
   const defaultValues = isEditMode && initialData ? {
     ...initialData,

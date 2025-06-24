@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -49,7 +50,7 @@ export function CustomerForm({ initialData, onSave, onCancel }: CustomerFormProp
 
     const handleSubmit = (values: CustomerFormValues) => {
         const customerData: Customer = {
-            id: initialData?.id || `CUST${Date.now()}`,
+            id: initialData?.id || `CUST_NEW_${Date.now()}`,
             ...values,
             phone: values.phone || undefined, // Ensure optional field is handled
         };

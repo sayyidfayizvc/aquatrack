@@ -8,9 +8,8 @@ import {
     type ItemPurchase, itemPurchaseSchema, 
     type RefillEntry, refillEntrySchema 
 } from "@/lib/inventory";
-import { customers as seedCustomers, dailyReports as seedReports, financialTransactions as seedTransactions } from "@/lib/data";
+import { dailyReports as seedReports, financialTransactions as seedTransactions } from "@/lib/data";
 
-const CUSTOMERS_KEY = "customers";
 const DAILY_REPORTS_KEY = "dailyReports";
 const INVENTORY_STATE_KEY = "inventoryState";
 const ITEM_PURCHASE_HISTORY_KEY = "itemPurchaseHistory";
@@ -56,16 +55,39 @@ function saveStoredData<T>(key: string, data: T[]) {
     localStorage.setItem(key, JSON.stringify(data));
 }
 
-
 // --- Customer Functions ---
 
-export function getStoredCustomers(): Customer[] {
-    return getStoredData(CUSTOMERS_KEY, z.array(customerSchema), seedCustomers);
+export async function getCustomers(): Promise<Customer[]> {
+    const response = await fetch('/api/customers');
+    if (!response.ok) {
+        throw new Error('Failed to fetch customers');
+    }
+    return response.json();
 }
 
-export function saveCustomers(customers: Customer[]) {
-    saveStoredData(CUSTOMERS_KEY, customers);
+export async function saveCustomer(customer: Customer): Promise<Customer> {
+    const response = await fetch('/api/customers', {
+        method: customer.id.startsWith('CUST_NEW') ? 'POST' : 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(customer),
+    });
+    if (!response.ok) {
+        throw new Error('Failed to save customer');
+    }
+    return response.json();
 }
+
+export async function deleteCustomer(customerId: string): Promise<void> {
+    const response = await fetch('/api/customers', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: customerId }),
+    });
+    if (!response.ok) {
+        throw new Error('Failed to delete customer');
+    }
+}
+
 
 // --- Report Functions ---
 

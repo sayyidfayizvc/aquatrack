@@ -1,16 +1,9 @@
-import type { Customer } from "@/components/customers/schema";
 import type { Report } from "@/components/reports/schema";
 import type { Transaction } from "@/components/financials/schema";
 
 export const financialTransactions: Transaction[] = [];
 
-export const customers: Customer[] = [
-  { id: "CUST001", name: "Modern Apartments", area: "Koramangala", pricePerCan: 30, active: true },
-  { id: "CUST002", name: "Prestige Heights", area: "Indiranagar", pricePerCan: 35, active: true },
-  { id: "CUST003", name: "Sunshine Villas", area: "HSR Layout", pricePerCan: 30, active: false },
-  { id: "CUST004", name: "Golden Enclave", area: "Marathahalli", pricePerCan: 28, active: true },
-  { id: "CUST005", name: "Greenwood Residency", area: "Whitefield", pricePerCan: 32, active: true },
-];
+export const customers = [];
 
 export const dailyReports: Report[] = [
     {
