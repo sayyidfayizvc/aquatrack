@@ -1,5 +1,4 @@
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Landmark } from "lucide-react";
+import { FinancialsDashboard } from "@/components/financials/financials-dashboard";
 
 export default function FinancialsPage() {
   return (
@@ -11,21 +10,7 @@ export default function FinancialsPage() {
             <p className="text-muted-foreground">Track your income, expenses, assets, and liabilities.</p>
           </div>
         </div>
-        <Card>
-            <CardHeader>
-                <CardTitle>Coming Soon!</CardTitle>
-                <CardDescription>This section is under construction.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <div className="flex flex-col items-center justify-center text-center p-8 border-2 border-dashed rounded-lg">
-                    <Landmark className="w-16 h-16 text-muted-foreground mb-4" />
-                    <p className="text-lg font-semibold">Full financial tracking is on its way.</p>
-                    <p className="text-muted-foreground mt-2">
-                        You'll soon be able to manage rents, vehicle loans, repairs, and get a complete overview of your business's financial health right here.
-                    </p>
-                </div>
-            </CardContent>
-        </Card>
+        <FinancialsDashboard />
       </div>
     </div>
   );

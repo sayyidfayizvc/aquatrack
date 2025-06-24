@@ -1,0 +1,32 @@
+import { z } from "zod";
+
+export const transactionCategories = [
+  'Sales Revenue', 
+  'Rent', 
+  'New Can Purchase', 
+  'Refill Cost', 
+  'Vehicle Loan Payment', 
+  'Vehicle Repair', 
+  'Tire Change', 
+  'Food Expense', 
+  'Diesel Expense', 
+  'Commission', 
+  'Other Loan Payment', 
+  'Other'
+] as const;
+
+export const transactionCategoryEnum = z.enum(transactionCategories);
+
+export const transactionSchema = z.object({
+  id: z.string(),
+  date: z.preprocess((arg) => {
+    if (typeof arg == "string" || arg instanceof Date) return new Date(arg);
+  }, z.date()),
+  description: z.string().min(1, "Description is required."),
+  type: z.enum(['income', 'expense']),
+  category: transactionCategoryEnum,
+  amount: z.coerce.number().positive("Amount must be a positive number."),
+});
+
+export type Transaction = z.infer<typeof transactionSchema>;
+export type TransactionCategory = z.infer<typeof transactionCategoryEnum>;

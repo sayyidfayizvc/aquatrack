@@ -1,12 +1,21 @@
-import { RouteSuggestionForm } from "@/components/routes/route-suggestion-form";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Ban } from "lucide-react";
 
 export default function RouteSuggestionPage() {
   return (
     <div className="p-4 md:p-8">
        <div className="max-w-4xl mx-auto">
-        <h1 className="text-3xl font-bold tracking-tight mb-2">Smart Route Suggestion</h1>
-        <p className="text-muted-foreground mb-6">Use AI to generate an optimized delivery route based on sales and location data.</p>
-        <RouteSuggestionForm />
+        <Card>
+            <CardHeader>
+                <CardTitle>Feature Removed</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <div className="flex flex-col items-center justify-center text-center p-8 border-2 border-dashed rounded-lg">
+                    <Ban className="w-16 h-16 text-muted-foreground mb-4" />
+                    <p className="text-lg font-semibold">The Route AI feature has been removed.</p>
+                </div>
+            </CardContent>
+        </Card>
       </div>
     </div>
   );

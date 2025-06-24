@@ -1,5 +1,8 @@
 import type { Customer } from "@/components/customers/schema";
 import type { Report } from "@/components/reports/schema";
+import type { Transaction } from "@/components/financials/schema";
+
+export const financialTransactions: Transaction[] = [];
 
 export const customers: Customer[] = [
   { id: "CUST001", name: "Modern Apartments", area: "Koramangala", pricePerCan: 30, active: true },

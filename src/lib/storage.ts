@@ -2,76 +2,90 @@
 import { z } from "zod";
 import { type Customer, customerSchema } from "@/components/customers/schema";
 import { type Report, reportSchema } from "@/components/reports/schema";
+import { type Transaction, transactionSchema } from "@/components/financials/schema";
 import { 
     type InventoryState, inventoryStateSchema, 
     type ItemPurchase, itemPurchaseSchema, 
     type RefillEntry, refillEntrySchema 
 } from "@/lib/inventory";
-import { customers as seedCustomers, dailyReports as seedReports } from "@/lib/data";
+import { customers as seedCustomers, dailyReports as seedReports, financialTransactions as seedTransactions } from "@/lib/data";
 
 const CUSTOMERS_KEY = "customers";
 const DAILY_REPORTS_KEY = "dailyReports";
 const INVENTORY_STATE_KEY = "inventoryState";
 const ITEM_PURCHASE_HISTORY_KEY = "itemPurchaseHistory";
 const REFILL_HISTORY_KEY = "refillHistory";
+const TRANSACTIONS_KEY = "financialTransactions";
+
+
+// --- Generic Storage Functions ---
+function getStoredData<T>(key: string, schema: z.ZodType<T[]>, seedData: T[]): T[] {
+    if (typeof window === "undefined") {
+        return seedData;
+    }
+    const storedData = localStorage.getItem(key);
+    if (storedData) {
+        try {
+            const parsedData = JSON.parse(storedData);
+            const validatedData = schema.parse(parsedData);
+            
+            // This logic ensures seed data is included if not already present, useful for development
+            if (seedData.length > 0 && 'id' in seedData[0]) {
+                const allIds = new Set(validatedData.map((item: any) => item.id));
+                const itemsToPrepend = seedData.filter((item: any) => !allIds.has(item.id));
+                const combinedData = [...itemsToPrepend, ...validatedData];
+                 if(itemsToPrepend.length > 0) {
+                    saveStoredData(key, combinedData);
+                }
+                return combinedData;
+            }
+            return validatedData;
+
+        } catch (e) {
+            console.error(`Error parsing ${key} from localStorage, seeding with initial data.`, e);
+            saveStoredData(key, seedData);
+            return seedData;
+        }
+    }
+    saveStoredData(key, seedData);
+    return seedData;
+}
+
+function saveStoredData<T>(key: string, data: T[]) {
+    if (typeof window === "undefined") return;
+    localStorage.setItem(key, JSON.stringify(data));
+}
+
 
 // --- Customer Functions ---
 
 export function getStoredCustomers(): Customer[] {
-    if (typeof window === "undefined") {
-        return seedCustomers;
-    }
-    const storedData = localStorage.getItem(CUSTOMERS_KEY);
-    if (storedData) {
-        try {
-            const storedCustomers = z.array(customerSchema).parse(JSON.parse(storedData));
-            const allCustomerIds = new Set(storedCustomers.map(c => c.id));
-            const customersToPrepend = seedCustomers.filter(c => !allCustomerIds.has(c.id));
-            const allCustomers = [...customersToPrepend, ...storedCustomers];
-            return allCustomers;
-        } catch (e) {
-            console.error("Error parsing customers from localStorage, seeding with initial data.", e);
-            localStorage.setItem(CUSTOMERS_KEY, JSON.stringify(seedCustomers));
-            return seedCustomers;
-        }
-    }
-    localStorage.setItem(CUSTOMERS_KEY, JSON.stringify(seedCustomers));
-    return seedCustomers;
+    return getStoredData(CUSTOMERS_KEY, z.array(customerSchema), seedCustomers);
 }
 
 export function saveCustomers(customers: Customer[]) {
-    if (typeof window === "undefined") return;
-    localStorage.setItem(CUSTOMERS_KEY, JSON.stringify(customers));
+    saveStoredData(CUSTOMERS_KEY, customers);
 }
 
 // --- Report Functions ---
 
 export function getStoredReports(): Report[] {
-    if (typeof window === "undefined") {
-        return seedReports;
-    }
-    const storedData = localStorage.getItem(DAILY_REPORTS_KEY);
-    if (storedData) {
-        try {
-            const storedReports = z.array(reportSchema).parse(JSON.parse(storedData));
-            const allReportIds = new Set(storedReports.map(r => r.id));
-            const reportsToPrepend = seedReports.filter(r => !allReportIds.has(r.id));
-            const allReports = [...reportsToPrepend, ...storedReports];
-            return allReports;
-        } catch (e) {
-            console.error("Error parsing reports from localStorage, seeding with initial data.", e);
-            localStorage.setItem(DAILY_REPORTS_KEY, JSON.stringify(seedReports));
-            return seedReports;
-        }
-    }
-    localStorage.setItem(DAILY_REPORTS_KEY, JSON.stringify(seedReports));
-    return seedReports;
+    return getStoredData(DAILY_REPORTS_KEY, z.array(reportSchema), seedReports);
 }
 
 export function saveReports(reports: Report[]) {
-    if (typeof window === "undefined") return;
-    localStorage.setItem(DAILY_REPORTS_KEY, JSON.stringify(reports));
+    saveStoredData(DAILY_REPORTS_KEY, reports);
 }
+
+// --- Transaction Functions ---
+export function getStoredTransactions(): Transaction[] {
+    return getStoredData(TRANSACTIONS_KEY, z.array(transactionSchema), seedTransactions);
+}
+
+export function saveTransactions(transactions: Transaction[]) {
+    saveStoredData(TRANSACTIONS_KEY, transactions);
+}
+
 
 // --- Inventory State Functions ---
 
