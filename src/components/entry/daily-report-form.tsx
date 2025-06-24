@@ -50,6 +50,10 @@ const reportFormSchema = z.object({
       customerId: z.string().min(1, "Customer is required"),
       cans: z.coerce.number().min(1, "At least one can is required"),
   })),
+  creditReturns: z.array(z.object({
+      customerId: z.string().min(1, "Customer is required"),
+      cans: z.coerce.number().min(1, "At least one can is required"),
+  })),
   foodExpense: z.coerce.number().min(0, "Food expense cannot be negative.").optional().default(0),
   dieselExpense: z.coerce.number().min(0, "Diesel expense cannot be negative.").optional().default(0),
   commissionPaid: z.coerce.number().min(0, "Commission cannot be negative.").optional().default(0),
@@ -67,6 +71,7 @@ export function DailyReportForm() {
       salesmanName: "",
       creditSales: [],
       gpaySales: [],
+      creditReturns: [],
       foodExpense: 0,
       dieselExpense: 0,
       commissionPaid: 0,
@@ -81,6 +86,11 @@ export function DailyReportForm() {
   const { fields: gpayFields, append: appendGpay, remove: removeGpay } = useFieldArray({
     control: form.control,
     name: "gpaySales",
+  });
+
+  const { fields: creditReturnFields, append: appendCreditReturn, remove: removeCreditReturn } = useFieldArray({
+    control: form.control,
+    name: "creditReturns",
   });
 
   function onSubmit(data: ReportFormValues) {
@@ -186,8 +196,8 @@ export function DailyReportForm() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Sales Information</CardTitle>
-            <CardDescription>Log all cash, credit, and GPay sales.</CardDescription>
+            <CardTitle>Sales & Returns</CardTitle>
+            <CardDescription>Log all cash, credit, GPay sales, and credit returns.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <FormField
@@ -303,6 +313,57 @@ export function DailyReportForm() {
                 onClick={() => appendGpay({ customerId: '', cans: 0 })}
               >
                 <PlusCircle className="mr-2 h-4 w-4" /> Add GPay Sale
+              </Button>
+            </div>
+             <Separator />
+             <div>
+              <h3 className="text-lg font-medium">Credit Returns</h3>
+               {creditReturnFields.map((field, index) => (
+                <div key={field.id} className="grid grid-cols-[1fr_auto_auto] items-end gap-2 mt-2 p-3 border rounded-md">
+                   <FormField
+                    control={form.control}
+                    name={`creditReturns.${index}.customerId`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Customer</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select a customer" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {customers.map(c => <SelectItem key={c.id} value={c.id}>{c.name} - ₹{c.pricePerCan}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name={`creditReturns.${index}.cans`}
+                    render={({ field }) => (
+                      <FormItem>
+                         <FormLabel>Cans Returned</FormLabel>
+                        <FormControl>
+                          <Input type="number" placeholder="Cans" {...field} className="w-24"/>
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                  <Button type="button" variant="ghost" size="icon" onClick={() => removeCreditReturn(index)}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2"
+                onClick={() => appendCreditReturn({ customerId: '', cans: 0 })}
+              >
+                <PlusCircle className="mr-2 h-4 w-4" /> Add Credit Return
               </Button>
             </div>
           </CardContent>

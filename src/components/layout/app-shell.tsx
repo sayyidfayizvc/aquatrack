@@ -14,14 +14,13 @@ import {
   SidebarContent,
   SidebarInset,
 } from "@/components/ui/sidebar";
-import { Droplets, LayoutDashboard, Users, FilePlus2, Route, Bot } from "lucide-react";
+import { Droplets, LayoutDashboard, Users, FilePlus2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/entry", label: "Daily Entry", icon: FilePlus2 },
   { href: "/customers", label: "Customers", icon: Users },
-  { href: "/routes", label: "Route AI", icon: Bot },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {

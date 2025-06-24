@@ -30,4 +30,5 @@ export type DailyReport = {
   commissionPaid: number;
   creditSales: CreditSale[];
   gpaySales: GPaySale[];
+  creditReturns: CreditSale[];
 };
