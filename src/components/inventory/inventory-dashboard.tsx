@@ -5,7 +5,6 @@ import { useState, useEffect, useCallback } from "react";
 import { 
     ItemPurchase,
     RefillEntry,
-    calculateCansWithCustomers 
 } from "@/lib/inventory";
 import { 
     type InventoryState,
@@ -14,7 +13,8 @@ import {
     getItemPurchases,
     saveItemPurchase,
     getRefillHistory,
-    saveRefill
+    saveRefill,
+    calculateCansWithCustomers
 } from "@/lib/storage";
 import { InventoryStats } from "./inventory-stats";
 import { ItemPurchases } from "./other-items";

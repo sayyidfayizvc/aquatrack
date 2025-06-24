@@ -1,6 +1,5 @@
 
 import { z } from "zod";
-import { getReports } from "@/lib/storage";
 
 const firestoreDatePreprocessor = (arg: any) => {
     if (arg && typeof arg.toDate === 'function') {
@@ -42,25 +41,3 @@ export const inventoryStateSchema = z.object({
     stands: z.coerce.number().min(0),
 });
 export type InventoryState = z.infer<typeof inventoryStateSchema>;
-
-// --- Calculation Functions ---
-
-export async function calculateCansWithCustomers(): Promise<number> {
-    try {
-        const reports = await getReports();
-        const totalCreditCans = reports.reduce((sum, report) => {
-            const creditCans = Array.isArray(report.creditSales) ? report.creditSales.reduce((acc, sale) => acc + sale.cans, 0) : 0;
-            return sum + creditCans;
-        }, 0);
-
-        const totalReturnedCans = reports.reduce((sum, report) => {
-            const returnedCans = Array.isArray(report.creditReturns) ? report.creditReturns.reduce((acc, cr) => acc + cr.cans, 0) : 0;
-            return sum + returnedCans;
-        }, 0);
-
-        return totalCreditCans - totalReturnedCans;
-    } catch (error) {
-        console.error("Failed to calculate cans with customers:", error);
-        return 0; // Return 0 or handle error as appropriate
-    }
-}
