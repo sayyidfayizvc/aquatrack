@@ -85,7 +85,7 @@ export function CustomerForm({ initialData, onSave, onCancel }: CustomerFormProp
             phone: "",
             area: "",
             address: "",
-            pricePerCan: 30, // A sensible default
+            pricePerCan: 70, // A sensible default
             active: true,
         },
     });

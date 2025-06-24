@@ -67,7 +67,7 @@ export function SignupForm() {
             phone: values.phone,
             area: values.area,
             address: values.address || undefined,
-            pricePerCan: 30, // Default price, admin can change
+            pricePerCan: 70, // Default price, admin can change
             active: true, // New customers are active immediately
         };
 
