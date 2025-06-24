@@ -69,12 +69,16 @@ export function DailyReportForm() {
     defaultValues: {
       date: new Date(),
       salesmanName: "",
+      loadedCans: 0,
+      emptyCansReturned: 0,
+      cashSaleCans: 0,
       creditSales: [],
       gpaySales: [],
       creditReturns: [],
       foodExpense: 0,
       dieselExpense: 0,
       commissionPaid: 0,
+      balanceCashReturned: 0,
     },
   });
 
