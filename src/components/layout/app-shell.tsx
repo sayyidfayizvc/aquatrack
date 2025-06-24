@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   SidebarProvider,
   Sidebar,
@@ -14,9 +14,12 @@ import {
   SidebarMenuButton,
   SidebarContent,
   SidebarInset,
+  SidebarFooter,
+  SidebarSeparator,
 } from "@/components/ui/sidebar";
-import { Droplets, LayoutDashboard, Users, FilePlus2, FileText, Warehouse, Landmark, CircleDollarSign } from "lucide-react";
+import { Droplets, LayoutDashboard, Users, FilePlus2, FileText, Warehouse, Landmark, CircleDollarSign, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/context/auth-context";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -30,9 +33,23 @@ const navItems = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user, loading, logout } = useAuth();
 
-  // Hide AppShell on signup page
-  if (pathname === '/signup') {
+  const publicPages = ['/signup', '/login'];
+  const isPublicPage = publicPages.includes(pathname);
+
+  React.useEffect(() => {
+    // AuthProvider handles the loading state, so we just need to handle redirection
+    // once loading is complete.
+    if (!loading && !user && !isPublicPage) {
+      router.push('/login');
+    }
+  }, [loading, user, isPublicPage, router, pathname]);
+
+  // For public pages, we don't render the shell.
+  // For protected pages, we wait for auth state before rendering anything.
+  if (isPublicPage || !user) {
     return <main>{children}</main>;
   }
 
@@ -66,6 +83,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </SidebarMenuItem>
             ))}
           </SidebarMenu>
+          <SidebarFooter>
+            <SidebarSeparator />
+             <SidebarMenu>
+                <SidebarMenuItem>
+                    <SidebarMenuButton onClick={logout} className="justify-start">
+                        <LogOut className="size-4" />
+                        <span>Logout</span>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+             </SidebarMenu>
+          </SidebarFooter>
         </SidebarContent>
       </Sidebar>
       <SidebarInset>
