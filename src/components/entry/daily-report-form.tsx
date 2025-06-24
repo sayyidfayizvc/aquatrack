@@ -308,6 +308,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                             {customers.map(c => <SelectItem key={c.id} value={c.id}>{c.name} - ₹{c.pricePerCan}</SelectItem>)}
                           </SelectContent>
                         </Select>
+                        <FormMessage />
                       </FormItem>
                     )}
                   />
@@ -320,6 +321,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                         <FormControl>
                           <Input type="number" placeholder="Cans" {...field} className="w-full md:w-24"/>
                         </FormControl>
+                        <FormMessage />
                       </FormItem>
                     )}
                   />
@@ -333,7 +335,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                 variant="outline"
                 size="sm"
                 className="mt-2"
-                onClick={() => appendCredit({ customerId: '', cans: 0 })}
+                onClick={() => appendCredit({ customerId: '', cans: 1 })}
               >
                 <PlusCircle className="mr-2 h-4 w-4" /> Add Credit Sale
               </Button>
@@ -359,6 +361,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                             {customers.map(c => <SelectItem key={c.id} value={c.id}>{c.name} - ₹{c.pricePerCan}</SelectItem>)}
                           </SelectContent>
                         </Select>
+                        <FormMessage />
                       </FormItem>
                     )}
                   />
@@ -371,6 +374,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                         <FormControl>
                           <Input type="number" placeholder="Cans" {...field} className="w-full md:w-24"/>
                         </FormControl>
+                        <FormMessage />
                       </FormItem>
                     )}
                   />
@@ -381,8 +385,9 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                       <FormItem>
                         <FormLabel>Amount (₹)</FormLabel>
                         <FormControl>
-                          <Input type="number" placeholder="Amount" {...field} className="w-full md:w-28"/>
+                          <Input type="number" placeholder="Amount Received" {...field} className="w-full md:w-28"/>
                         </FormControl>
+                        <FormMessage />
                       </FormItem>
                     )}
                   />
@@ -396,7 +401,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                 variant="outline"
                 size="sm"
                 className="mt-2"
-                onClick={() => appendGpay({ customerId: '', cans: 0, amount: 0 })}
+                onClick={() => appendGpay({ customerId: '', cans: 1, amount: 0 })}
               >
                 <PlusCircle className="mr-2 h-4 w-4" /> Add GPay Sale
               </Button>
@@ -422,6 +427,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                             {customers.map(c => <SelectItem key={c.id} value={c.id}>{c.name} - ₹{c.pricePerCan}</SelectItem>)}
                           </SelectContent>
                         </Select>
+                        <FormMessage />
                       </FormItem>
                     )}
                   />
@@ -434,6 +440,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                         <FormControl>
                           <Input type="number" placeholder="Cans" {...field} className="w-full md:w-24"/>
                         </FormControl>
+                        <FormMessage />
                       </FormItem>
                     )}
                   />
@@ -447,7 +454,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                 variant="outline"
                 size="sm"
                 className="mt-2"
-                onClick={() => appendCreditReturn({ customerId: '', cans: 0 })}
+                onClick={() => appendCreditReturn({ customerId: '', cans: 1 })}
               >
                 <PlusCircle className="mr-2 h-4 w-4" /> Add Credit Return
               </Button>
