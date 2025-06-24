@@ -181,6 +181,17 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
 
   const CustomerCombobox = ({ field, form, fieldName }: { field: any, form: any, fieldName: string }) => {
     const [open, setOpen] = useState(false);
+
+    const commandFilter = (value: string, search: string): number => {
+      const customer = customers.find(c => c.id === value);
+      if (customer) {
+        if (customer.name.toLowerCase().includes(search.toLowerCase())) {
+          return 1;
+        }
+      }
+      return 0;
+    };
+
     return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -204,17 +215,17 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
         </FormControl>
       </PopoverTrigger>
       <PopoverContent className="w-[300px] p-0">
-        <Command>
+        <Command filter={commandFilter}>
           <CommandInput placeholder="Search customer..." />
           <CommandList>
             <CommandEmpty>No customer found.</CommandEmpty>
             <CommandGroup>
               {customers.map((c) => (
                 <CommandItem
-                  value={c.name}
+                  value={c.id}
                   key={c.id}
-                  onSelect={() => {
-                    form.setValue(fieldName, c.id);
+                  onSelect={(customerId) => {
+                    form.setValue(fieldName, customerId === field.value ? "" : customerId);
                     setOpen(false);
                   }}
                 >
