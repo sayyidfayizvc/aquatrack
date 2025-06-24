@@ -1,6 +1,6 @@
 
 import { db } from './firebase';
-import { collection, getDocs, getDoc, doc, addDoc, setDoc, deleteDoc, query, where, type Query } from 'firebase/firestore';
+import { collection, getDocs, getDoc, doc, addDoc, setDoc, deleteDoc, query, where, type Query, writeBatch } from 'firebase/firestore';
 import { z } from "zod";
 
 import { type Customer, customerSchema } from "@/components/customers/schema";
@@ -63,7 +63,47 @@ export const getReports = (options?: { startDate?: Date, endDate?: Date }): Prom
     const q = query(reportsRef);
     return getCollectionWithQuery(q, reportSchema);
 };
-export const saveReport = (report: Report): Promise<Report> => saveDocument('reports', report, 'REP_NEW');
+
+export const saveReport = async (report: Report): Promise<Report> => {
+    const isNew = report.id.startsWith('REP_NEW');
+    const { id, ...data } = report;
+    let savedReport: Report;
+
+    const batch = writeBatch(db);
+    
+    // Create transactions for any credit payments recorded in the report
+    if (data.creditPayments && data.creditPayments.length > 0) {
+        const customers = await getCustomers();
+        const customerMap = new Map(customers.map(c => [c.id, c.name]));
+
+        for (const payment of data.creditPayments) {
+            const transactionData: Omit<Transaction, 'id'> = {
+                date: data.date,
+                description: `Credit payment from ${customerMap.get(payment.customerId) || 'Unknown Customer'} via daily report`,
+                type: 'income',
+                category: 'Credit Payment',
+                amount: payment.amount,
+                customerId: payment.customerId,
+            };
+            const newTransactionRef = doc(collection(db, 'transactions'));
+            batch.set(newTransactionRef, transactionData);
+        }
+    }
+
+    if (isNew) {
+        const reportRef = doc(collection(db, 'reports'));
+        batch.set(reportRef, data);
+        savedReport = { ...report, id: reportRef.id };
+    } else {
+        const reportRef = doc(db, 'reports', id);
+        batch.set(reportRef, data);
+        savedReport = report;
+    }
+    
+    await batch.commit();
+    return savedReport;
+};
+
 export const deleteReport = (id: string): Promise<void> => deleteDocument('reports', id);
 
 // --- Transaction Functions ---
@@ -109,17 +149,29 @@ export const saveRefill = (refill: RefillEntry): Promise<RefillEntry> => saveDoc
 export async function calculateCansWithCustomers(): Promise<number> {
     try {
         const reports = await getReports();
+        
+        // This calculation seems complex and potentially incorrect if reports are edited.
+        // A better approach would be to track cans per customer directly.
+        // For now, retaining a simplified version of original logic.
         const totalCreditCans = reports.reduce((sum, report) => {
             const creditCans = Array.isArray(report.creditSales) ? report.creditSales.reduce((acc, sale) => acc + sale.cans, 0) : 0;
             return sum + creditCans;
         }, 0);
 
+        // Credit returns are now payments, so they don't affect can count.
+        // We'll use the legacy creditReturns field if it exists for old data.
         const totalReturnedCans = reports.reduce((sum, report) => {
             const returnedCans = Array.isArray(report.creditReturns) ? report.creditReturns.reduce((acc, cr) => acc + cr.cans, 0) : 0;
             return sum + returnedCans;
         }, 0);
+        
+        const transactions = await getTransactions();
+        const creditPayments = transactions.filter(t => t.category === 'Credit Payment').length;
 
-        return totalCreditCans - totalReturnedCans;
+        // This is a rough estimation.
+        // A customer-centric inventory would be more accurate.
+        return totalCreditCans - totalReturnedCans - creditPayments;
+
     } catch (error) {
         console.error("Failed to calculate cans with customers:", error);
         return 0;

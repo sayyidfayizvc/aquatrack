@@ -30,10 +30,14 @@ export const reportSchema = z.object({
       customerId: z.string(),
       cans: z.number(),
   })),
+  creditPayments: z.array(z.object({
+      customerId: z.string(),
+      amount: z.number(),
+  })).optional(),
   creditReturns: z.array(z.object({
       customerId: z.string(),
       cans: z.number(),
-  })),
+  })).optional(), // Keep for backwards compatibility if needed, but new logic uses creditPayments
 });
 
 

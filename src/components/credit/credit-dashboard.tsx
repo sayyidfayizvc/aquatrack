@@ -56,7 +56,7 @@ export function CreditDashboard() {
         
         const balances = new Map<string, number>();
 
-        // Calculate credit from sales/returns
+        // Calculate credit from sales
         reports.forEach(report => {
             report.creditSales.forEach(sale => {
                 const customer = customerMap.get(sale.customerId);
@@ -65,16 +65,9 @@ export function CreditDashboard() {
                     balances.set(sale.customerId, currentBalance + (sale.cans * customer.pricePerCan));
                 }
             });
-            report.creditReturns.forEach(ret => {
-                 const customer = customerMap.get(ret.customerId);
-                 if (customer) {
-                    const currentBalance = balances.get(ret.customerId) || 0;
-                    balances.set(ret.customerId, currentBalance - (ret.cans * customer.pricePerCan));
-                 }
-            });
         });
 
-        // Subtract payments
+        // Subtract payments from transactions
         transactions.forEach(t => {
             if (t.type === 'income' && t.category === 'Credit Payment' && t.customerId) {
                 const currentBalance = balances.get(t.customerId) || 0;
@@ -117,7 +110,7 @@ export function CreditDashboard() {
         }
     };
 
-    const columns = useMemo(() => getColumns({ onAddPayment: handleOpenPaymentForm }), [handleOpenPaymentForm]);
+    const columns = useMemo(() => getColumns({ onAddPayment: handleOpenPaymentForm }), []);
     
     const prefillData = useMemo(() => {
         if (!paymentCustomer) return undefined;

@@ -32,6 +32,8 @@ export function ReportDetails({ report, customers }: ReportDetailsProps) {
         return acc + (sale.cans * price);
     }, 0);
 
+    const totalCreditPayments = (report.creditPayments || []).reduce((sum, p) => sum + p.amount, 0);
+
 
     return (
         <div className="space-y-4 text-sm">
@@ -78,19 +80,22 @@ export function ReportDetails({ report, customers }: ReportDetailsProps) {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Expenses & Returns</CardTitle>
+                        <CardTitle>Expenses & Payments</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-2">
                         <div className="flex justify-between"><span>Food Expense:</span> <span>{formatCurrency(report.foodExpense)}</span></div>
                          <div className="flex justify-between"><span>Diesel Expense:</span> <span>{formatCurrency(report.dieselExpense)}</span></div>
                         <div className="flex justify-between"><span>Commission Paid:</span> <span>{formatCurrency(report.commissionPaid)}</span></div>
                         <Separator />
-                         <h4 className="font-semibold pt-2">Credit Returns</h4>
-                        {report.creditReturns.length > 0 ? (
-                            report.creditReturns.map((cr, i) => (
-                                <div key={i} className="flex justify-between"><span>{getCustomerName(cr.customerId)}:</span> <span>{cr.cans} cans</span></div>
+                         <h4 className="font-semibold pt-2">Credit Payments Received ({formatCurrency(totalCreditPayments)})</h4>
+                        {report.creditPayments && report.creditPayments.length > 0 ? (
+                            report.creditPayments.map((p, i) => (
+                                <div key={i} className="flex justify-between">
+                                    <span>{getCustomerName(p.customerId)}:</span> 
+                                    <span>{formatCurrency(p.amount)}</span>
+                                </div>
                             ))
-                        ) : <p className="text-muted-foreground">No credit returns.</p>}
+                        ) : <p className="text-muted-foreground">No credit payments recorded.</p>}
                     </CardContent>
                 </Card>
             </div>

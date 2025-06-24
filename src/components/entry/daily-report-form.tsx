@@ -9,6 +9,8 @@ import {
   CalendarIcon,
   PlusCircle,
   Trash2,
+  ChevronsUpDown,
+  Check,
 } from "lucide-react";
 import {
   Form,
@@ -30,7 +32,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
@@ -54,9 +56,9 @@ const reportFormSchema = z.object({
       customerId: z.string().min(1, "Customer is required"),
       cans: z.coerce.number().min(1, "At least one can is required"),
   })),
-  creditReturns: z.array(z.object({
+  creditPayments: z.array(z.object({
       customerId: z.string().min(1, "Customer is required"),
-      cans: z.coerce.number().min(1, "At least one can is required"),
+      amount: z.coerce.number().min(1, "Amount must be at least 1"),
   })),
   foodExpense: z.coerce.number().min(0, "Food expense cannot be negative.").optional().default(0),
   dieselExpense: z.coerce.number().min(0, "Diesel expense cannot be negative.").optional().default(0),
@@ -95,6 +97,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
 
   const defaultValues = isEditMode && initialData ? {
     ...initialData,
+    creditPayments: initialData.creditPayments || [],
     date: new Date(initialData.date), // Ensure date is a Date object
   } : {
       date: new Date(),
@@ -104,7 +107,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
       cashSaleCans: 0,
       creditSales: [],
       gpaySales: [],
-      creditReturns: [],
+      creditPayments: [],
       foodExpense: 0,
       dieselExpense: 0,
       commissionPaid: 0,
@@ -120,6 +123,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     if (initialData) {
         form.reset({
             ...initialData,
+            creditPayments: initialData.creditPayments || [],
             date: new Date(initialData.date),
         });
     }
@@ -135,9 +139,9 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     name: "gpaySales",
   });
 
-  const { fields: creditReturnFields, append: appendCreditReturn, remove: removeCreditReturn } = useFieldArray({
+  const { fields: creditPaymentFields, append: appendCreditPayment, remove: removeCreditPayment } = useFieldArray({
     control: form.control,
-    name: "creditReturns",
+    name: "creditPayments",
   });
 
   async function onSubmit(data: ReportFormValues) {
@@ -160,7 +164,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                 salesmanName: "",
                 creditSales: [],
                 gpaySales: [],
-                creditReturns: []
+                creditPayments: []
             });
 
         }
@@ -174,6 +178,59 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
         });
     }
   }
+
+  const CustomerCombobox = ({ field, form, fieldName }: { field: any, form: any, fieldName: string }) => (
+    <Popover>
+      <PopoverTrigger asChild>
+        <FormControl>
+          <Button
+            variant="outline"
+            role="combobox"
+            className={cn(
+              "w-full justify-between",
+              !field.value && "text-muted-foreground"
+            )}
+          >
+            {field.value
+              ? customers.find(
+                  (c) => c.id === field.value
+                )?.name
+              : "Select a customer"}
+            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          </Button>
+        </FormControl>
+      </PopoverTrigger>
+      <PopoverContent className="w-[300px] p-0">
+        <Command>
+          <CommandInput placeholder="Search customer..." />
+          <CommandList>
+            <CommandEmpty>No customer found.</CommandEmpty>
+            <CommandGroup>
+              {customers.map((c) => (
+                <CommandItem
+                  value={c.name}
+                  key={c.id}
+                  onSelect={() => {
+                    form.setValue(fieldName, c.id)
+                  }}
+                >
+                  <Check
+                    className={cn(
+                      "mr-2 h-4 w-4",
+                      c.id === field.value
+                        ? "opacity-100"
+                        : "opacity-0"
+                    )}
+                  />
+                  {c.name} - ₹{c.pricePerCan}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
 
   return (
     <Form {...form}>
@@ -269,8 +326,8 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
 
         <Card>
           <CardHeader>
-            <CardTitle>Sales & Returns</CardTitle>
-            <CardDescription>Log all cash, credit, GPay sales, and credit returns.</CardDescription>
+            <CardTitle>Sales & Payments</CardTitle>
+            <CardDescription>Log all cash, credit, GPay sales, and credit payments received.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <FormField
@@ -295,18 +352,9 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                     control={form.control}
                     name={`creditSales.${index}.customerId`}
                     render={({ field }) => (
-                      <FormItem>
+                      <FormItem className="flex flex-col">
                         <FormLabel>Customer</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select a customer" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {customers.map(c => <SelectItem key={c.id} value={c.id}>{c.name} - ₹{c.pricePerCan}</SelectItem>)}
-                          </SelectContent>
-                        </Select>
+                        <CustomerCombobox field={field} form={form} fieldName={`creditSales.${index}.customerId`} />
                         <FormMessage />
                       </FormItem>
                     )}
@@ -348,18 +396,9 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                     control={form.control}
                     name={`gpaySales.${index}.customerId`}
                     render={({ field }) => (
-                      <FormItem>
+                      <FormItem className="flex flex-col">
                         <FormLabel>Customer</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select a customer" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {customers.map(c => <SelectItem key={c.id} value={c.id}>{c.name} - ₹{c.pricePerCan}</SelectItem>)}
-                          </SelectContent>
-                        </Select>
+                        <CustomerCombobox field={field} form={form} fieldName={`gpaySales.${index}.customerId`} />
                         <FormMessage />
                       </FormItem>
                     )}
@@ -394,43 +433,34 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
             </div>
              <Separator />
              <div>
-              <h3 className="text-lg font-medium">Credit Returns</h3>
-               {creditReturnFields.map((field, index) => (
+              <h3 className="text-lg font-medium">Credit Payments Received</h3>
+               {creditPaymentFields.map((field, index) => (
                 <div key={field.id} className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-x-2 gap-y-4 md:items-end mt-2 p-3 border rounded-md">
                    <FormField
                     control={form.control}
-                    name={`creditReturns.${index}.customerId`}
+                    name={`creditPayments.${index}.customerId`}
                     render={({ field }) => (
-                      <FormItem>
+                       <FormItem className="flex flex-col">
                         <FormLabel>Customer</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select a customer" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {customers.map(c => <SelectItem key={c.id} value={c.id}>{c.name} - ₹{c.pricePerCan}</SelectItem>)}
-                          </SelectContent>
-                        </Select>
+                        <CustomerCombobox field={field} form={form} fieldName={`creditPayments.${index}.customerId`} />
                         <FormMessage />
                       </FormItem>
                     )}
                   />
                   <FormField
                     control={form.control}
-                    name={`creditReturns.${index}.cans`}
+                    name={`creditPayments.${index}.amount`}
                     render={({ field }) => (
                       <FormItem>
-                         <FormLabel>Cans Returned</FormLabel>
+                         <FormLabel>Amount Received (₹)</FormLabel>
                         <FormControl>
-                          <Input type="number" placeholder="Cans" {...field} className="w-full md:w-24"/>
+                          <Input type="number" placeholder="Amount" {...field} className="w-full md:w-24"/>
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-                  <Button type="button" variant="ghost" size="icon" onClick={() => removeCreditReturn(index)}>
+                  <Button type="button" variant="ghost" size="icon" onClick={() => removeCreditPayment(index)}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
@@ -440,9 +470,9 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                 variant="outline"
                 size="sm"
                 className="mt-2"
-                onClick={() => appendCreditReturn({ customerId: '', cans: 1 })}
+                onClick={() => appendCreditPayment({ customerId: '', amount: 0 })}
               >
-                <PlusCircle className="mr-2 h-4 w-4" /> Add Credit Return
+                <PlusCircle className="mr-2 h-4 w-4" /> Add Credit Payment
               </Button>
             </div>
           </CardContent>
