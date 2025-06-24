@@ -22,10 +22,12 @@ const formatCurrency = (amount: number) => new Intl.NumberFormat("en-IN", {
 
 export const getColumns = ({ onAddPayment }: GetColumnsProps): ColumnDef<CreditData>[] => [
   {
+    id: "customerName",
     accessorKey: "customer.name",
     header: "Customer Name",
   },
   {
+    id: "customerArea",
     accessorKey: "customer.area",
     header: "Area",
   },

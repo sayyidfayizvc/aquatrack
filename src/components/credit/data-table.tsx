@@ -56,10 +56,9 @@ export function DataTable<TData, TValue>({
         <div className="flex items-center py-4">
             <Input
             placeholder="Filter by customer name..."
-            // This now correctly accesses the nested property
-            value={(table.getColumn("customer.name")?.getFilterValue() as string) ?? ""}
+            value={(table.getColumn("customerName")?.getFilterValue() as string) ?? ""}
             onChange={(event) =>
-                table.getColumn("customer.name")?.setFilterValue(event.target.value)
+                table.getColumn("customerName")?.setFilterValue(event.target.value)
             }
             className="max-w-sm"
             />
