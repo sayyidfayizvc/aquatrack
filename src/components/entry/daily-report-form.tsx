@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm } from "react-hook-form";
 import * as z from "zod";
@@ -38,7 +38,9 @@ import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { type Report } from "@/components/reports/schema";
 import { type Customer } from "@/components/customers/schema";
-import { getCustomers, saveReport } from "@/lib/storage";
+import { getCustomers, saveReport, saveCustomer } from "@/lib/storage";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { CustomerForm } from "@/components/customers/customer-form";
 
 const reportFormSchema = z.object({
   date: z.date({
@@ -78,27 +80,32 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
   const [customers, setCustomers] = useState<Customer[]>([]);
   const isEditMode = !!initialData;
 
-  useEffect(() => {
-    async function loadCustomers() {
-        try {
-            const allCustomers = await getCustomers();
-            const activeCustomers = allCustomers.filter(c => c.active);
-            setCustomers(activeCustomers);
-        } catch (error) {
-             toast({
-                title: "Error fetching customers",
-                description: "Could not load customer data for the form.",
-                variant: "destructive",
-            });
-        }
+  const [isAddCustomerDialogOpen, setIsAddCustomerDialogOpen] = useState(false);
+  const [newCustomerTargetField, setNewCustomerTargetField] = useState<string | null>(null);
+
+
+  const refreshCustomers = useCallback(async () => {
+    try {
+        const allCustomers = await getCustomers();
+        const activeCustomers = allCustomers.filter(c => c.active);
+        setCustomers(activeCustomers);
+    } catch (error) {
+         toast({
+            title: "Error fetching customers",
+            description: "Could not load customer data for the form.",
+            variant: "destructive",
+        });
     }
-    loadCustomers();
   }, [toast]);
+
+  useEffect(() => {
+    refreshCustomers();
+  }, [refreshCustomers]);
 
   const defaultValues = isEditMode && initialData ? {
     ...initialData,
     creditPayments: initialData.creditPayments || [],
-    date: new Date(initialData.date), // Ensure date is a Date object
+    date: new Date(initialData.date),
   } : {
       date: new Date(),
       salesmanName: "",
@@ -178,6 +185,30 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
         });
     }
   }
+  
+  const handleSaveNewCustomer = async (newCustomerData: Customer) => {
+    try {
+        const savedCustomer = await saveCustomer(newCustomerData);
+        toast({
+            title: "Customer Created",
+            description: `Customer "${savedCustomer.name}" has been added.`,
+        });
+        
+        setIsAddCustomerDialogOpen(false);
+        await refreshCustomers();
+        
+        if (newCustomerTargetField) {
+            form.setValue(newCustomerTargetField as any, savedCustomer.id);
+            setNewCustomerTargetField(null);
+        }
+    } catch (error) {
+        toast({
+            title: "Save failed",
+            description: "Could not save the new customer.",
+            variant: "destructive",
+        });
+    }
+  };
 
   const CustomerCombobox = ({ field, form, fieldName }: { field: any, form: any, fieldName: string }) => {
     const [open, setOpen] = useState(false);
@@ -210,12 +241,22 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
           <CommandList>
             <CommandEmpty>No customer found.</CommandEmpty>
             <CommandGroup>
+              <CommandItem
+                onSelect={() => {
+                  setNewCustomerTargetField(fieldName);
+                  setIsAddCustomerDialogOpen(true);
+                  setOpen(false);
+                }}
+              >
+                <PlusCircle className="mr-2 h-4 w-4" />
+                <span className="font-medium text-primary">Add New Customer</span>
+              </CommandItem>
               {customers.map((c) => (
                 <CommandItem
-                  value={c.name}
+                  value={c.id}
                   key={c.id}
-                  onSelect={() => {
-                    form.setValue(fieldName, c.id === field.value ? "" : c.id);
+                  onSelect={(currentValue) => {
+                    form.setValue(fieldName, currentValue === field.value ? "" : currentValue);
                     setOpen(false);
                   }}
                 >
@@ -238,320 +279,336 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
   )};
 
   return (
-    <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-        <Card>
-          <CardHeader>
-            <CardTitle>Report Details</CardTitle>
-            <CardDescription>Enter the primary details for today's report.</CardDescription>
-          </CardHeader>
-          <CardContent className="grid md:grid-cols-2 gap-6">
-            <FormField
-              control={form.control}
-              name="date"
-              render={({ field }) => (
-                <FormItem className="flex flex-col">
-                  <FormLabel>Date</FormLabel>
-                  <Popover>
-                    <PopoverTrigger asChild>
+    <>
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+          <Card>
+            <CardHeader>
+              <CardTitle>Report Details</CardTitle>
+              <CardDescription>Enter the primary details for today's report.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid md:grid-cols-2 gap-6">
+              <FormField
+                control={form.control}
+                name="date"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col">
+                    <FormLabel>Date</FormLabel>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <FormControl>
+                          <Button
+                            variant={"outline"}
+                            className={cn(
+                              "w-full pl-3 text-left font-normal",
+                              !field.value && "text-muted-foreground"
+                            )}
+                          >
+                            {field.value ? (
+                              format(field.value, "PPP")
+                            ) : (
+                              <span>Pick a date</span>
+                            )}
+                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                          </Button>
+                        </FormControl>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={field.value}
+                          onSelect={field.onChange}
+                          disabled={(date) =>
+                            date > new Date() || date < new Date("1900-01-01")
+                          }
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="salesmanName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Salesman Name</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g., Ramesh Kumar" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="loadedCans"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Cans Loaded</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="e.g., 100" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="emptyCansReturned"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Empty Cans Returned</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="e.g., 95" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Sales & Payments</CardTitle>
+              <CardDescription>Log all cash, credit, GPay sales, and credit payments received.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <FormField
+                control={form.control}
+                name="cashSaleCans"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Cash Sale Cans</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="e.g., 50" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <Separator />
+              <div>
+                <h3 className="text-lg font-medium">Credit Sales</h3>
+                {creditFields.map((field, index) => (
+                  <div key={field.id} className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-x-2 gap-y-4 md:items-end mt-2 p-3 border rounded-md">
+                    <FormField
+                      control={form.control}
+                      name={`creditSales.${index}.customerId`}
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>Customer</FormLabel>
+                          <CustomerCombobox field={field} form={form} fieldName={`creditSales.${index}.customerId`} />
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name={`creditSales.${index}.cans`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Cans</FormLabel>
+                          <FormControl>
+                            <Input type="number" placeholder="Cans" {...field} className="w-full md:w-24"/>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button type="button" variant="ghost" size="icon" onClick={() => removeCredit(index)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => appendCredit({ customerId: '', cans: 1 })}
+                >
+                  <PlusCircle className="mr-2 h-4 w-4" /> Add Credit Sale
+                </Button>
+              </div>
+              <Separator />
+              <div>
+                <h3 className="text-lg font-medium">GPay Sales</h3>
+                {gpayFields.map((field, index) => (
+                  <div key={field.id} className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-x-2 gap-y-4 md:items-end mt-2 p-3 border rounded-md">
+                    <FormField
+                      control={form.control}
+                      name={`gpaySales.${index}.customerId`}
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>Customer</FormLabel>
+                          <CustomerCombobox field={field} form={form} fieldName={`gpaySales.${index}.customerId`} />
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name={`gpaySales.${index}.cans`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Cans</FormLabel>
+                          <FormControl>
+                            <Input type="number" placeholder="Cans" {...field} className="w-full md:w-24"/>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button type="button" variant="ghost" size="icon" onClick={() => removeGpay(index)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => appendGpay({ customerId: '', cans: 1 })}
+                >
+                  <PlusCircle className="mr-2 h-4 w-4" /> Add GPay Sale
+                </Button>
+              </div>
+              <Separator />
+              <div>
+                <h3 className="text-lg font-medium">Credit Payments Received</h3>
+                {creditPaymentFields.map((field, index) => (
+                  <div key={field.id} className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-x-2 gap-y-4 md:items-end mt-2 p-3 border rounded-md">
+                    <FormField
+                      control={form.control}
+                      name={`creditPayments.${index}.customerId`}
+                      render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                          <FormLabel>Customer</FormLabel>
+                          <CustomerCombobox field={field} form={form} fieldName={`creditPayments.${index}.customerId`} />
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name={`creditPayments.${index}.amount`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Amount Received (₹)</FormLabel>
+                          <FormControl>
+                            <Input type="number" placeholder="Amount" {...field} className="w-full md:w-24"/>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button type="button" variant="ghost" size="icon" onClick={() => removeCreditPayment(index)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => appendCreditPayment({ customerId: '', amount: 0 })}
+                >
+                  <PlusCircle className="mr-2 h-4 w-4" /> Add Credit Payment
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Expenses & Cash Return</CardTitle>
+              <CardDescription>Enter all expenses and the final cash returned.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid md:grid-cols-2 gap-6">
+                <FormField
+                  control={form.control}
+                  name="foodExpense"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Food Expense (₹)</FormLabel>
                       <FormControl>
-                        <Button
-                          variant={"outline"}
-                          className={cn(
-                            "w-full pl-3 text-left font-normal",
-                            !field.value && "text-muted-foreground"
-                          )}
-                        >
-                          {field.value ? (
-                            format(field.value, "PPP")
-                          ) : (
-                            <span>Pick a date</span>
-                          )}
-                          <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                        </Button>
+                        <Input type="number" placeholder="e.g., 150" {...field} />
                       </FormControl>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar
-                        mode="single"
-                        selected={field.value}
-                        onSelect={field.onChange}
-                        disabled={(date) =>
-                          date > new Date() || date < new Date("1900-01-01")
-                        }
-                        initialFocus
-                      />
-                    </PopoverContent>
-                  </Popover>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="salesmanName"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Salesman Name</FormLabel>
-                  <FormControl>
-                    <Input placeholder="e.g., Ramesh Kumar" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="loadedCans"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Cans Loaded</FormLabel>
-                  <FormControl>
-                    <Input type="number" placeholder="e.g., 100" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-             <FormField
-              control={form.control}
-              name="emptyCansReturned"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Empty Cans Returned</FormLabel>
-                  <FormControl>
-                    <Input type="number" placeholder="e.g., 95" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Sales & Payments</CardTitle>
-            <CardDescription>Log all cash, credit, GPay sales, and credit payments received.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <FormField
-              control={form.control}
-              name="cashSaleCans"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Cash Sale Cans</FormLabel>
-                  <FormControl>
-                    <Input type="number" placeholder="e.g., 50" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <Separator />
-            <div>
-              <h3 className="text-lg font-medium">Credit Sales</h3>
-               {creditFields.map((field, index) => (
-                <div key={field.id} className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-x-2 gap-y-4 md:items-end mt-2 p-3 border rounded-md">
-                   <FormField
-                    control={form.control}
-                    name={`creditSales.${index}.customerId`}
-                    render={({ field }) => (
-                      <FormItem className="flex flex-col">
-                        <FormLabel>Customer</FormLabel>
-                        <CustomerCombobox field={field} form={form} fieldName={`creditSales.${index}.customerId`} />
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name={`creditSales.${index}.cans`}
-                    render={({ field }) => (
-                      <FormItem>
-                         <FormLabel>Cans</FormLabel>
-                        <FormControl>
-                          <Input type="number" placeholder="Cans" {...field} className="w-full md:w-24"/>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <Button type="button" variant="ghost" size="icon" onClick={() => removeCredit(index)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-2"
-                onClick={() => appendCredit({ customerId: '', cans: 1 })}
-              >
-                <PlusCircle className="mr-2 h-4 w-4" /> Add Credit Sale
-              </Button>
-            </div>
-             <Separator />
-             <div>
-              <h3 className="text-lg font-medium">GPay Sales</h3>
-               {gpayFields.map((field, index) => (
-                <div key={field.id} className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-x-2 gap-y-4 md:items-end mt-2 p-3 border rounded-md">
-                   <FormField
-                    control={form.control}
-                    name={`gpaySales.${index}.customerId`}
-                    render={({ field }) => (
-                      <FormItem className="flex flex-col">
-                        <FormLabel>Customer</FormLabel>
-                        <CustomerCombobox field={field} form={form} fieldName={`gpaySales.${index}.customerId`} />
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name={`gpaySales.${index}.cans`}
-                    render={({ field }) => (
-                      <FormItem>
-                         <FormLabel>Cans</FormLabel>
-                        <FormControl>
-                          <Input type="number" placeholder="Cans" {...field} className="w-full md:w-24"/>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <Button type="button" variant="ghost" size="icon" onClick={() => removeGpay(index)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-2"
-                onClick={() => appendGpay({ customerId: '', cans: 1 })}
-              >
-                <PlusCircle className="mr-2 h-4 w-4" /> Add GPay Sale
-              </Button>
-            </div>
-             <Separator />
-             <div>
-              <h3 className="text-lg font-medium">Credit Payments Received</h3>
-               {creditPaymentFields.map((field, index) => (
-                <div key={field.id} className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-x-2 gap-y-4 md:items-end mt-2 p-3 border rounded-md">
-                   <FormField
-                    control={form.control}
-                    name={`creditPayments.${index}.customerId`}
-                    render={({ field }) => (
-                       <FormItem className="flex flex-col">
-                        <FormLabel>Customer</FormLabel>
-                        <CustomerCombobox field={field} form={form} fieldName={`creditPayments.${index}.customerId`} />
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name={`creditPayments.${index}.amount`}
-                    render={({ field }) => (
-                      <FormItem>
-                         <FormLabel>Amount Received (₹)</FormLabel>
-                        <FormControl>
-                          <Input type="number" placeholder="Amount" {...field} className="w-full md:w-24"/>
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <Button type="button" variant="ghost" size="icon" onClick={() => removeCreditPayment(index)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-2"
-                onClick={() => appendCreditPayment({ customerId: '', amount: 0 })}
-              >
-                <PlusCircle className="mr-2 h-4 w-4" /> Add Credit Payment
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Expenses & Cash Return</CardTitle>
-            <CardDescription>Enter all expenses and the final cash returned.</CardDescription>
-          </CardHeader>
-          <CardContent className="grid md:grid-cols-2 gap-6">
-              <FormField
-                control={form.control}
-                name="foodExpense"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Food Expense (₹)</FormLabel>
-                    <FormControl>
-                      <Input type="number" placeholder="e.g., 150" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="dieselExpense"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Diesel Expense (₹)</FormLabel>
+                      <FormControl>
+                        <Input type="number" placeholder="e.g., 500" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="commissionPaid"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Commission Paid (₹)</FormLabel>
+                      <FormControl>
+                        <Input type="number" placeholder="e.g., 300" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="balanceCashReturned"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Balance Cash Returned (₹)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          placeholder="e.g., 1200"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+            </CardContent>
+          </Card>
+          
+          <Button type="submit" className="w-full md:w-auto" disabled={form.formState.isSubmitting}>
+            {form.formState.isSubmitting ? "Saving..." : (isEditMode ? "Save Changes" : "Submit Report")}
+          </Button>
+        </form>
+      </Form>
+      <Dialog open={isAddCustomerDialogOpen} onOpenChange={setIsAddCustomerDialogOpen}>
+          <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                  <DialogTitle>Add New Customer</DialogTitle>
+                  <DialogDescription>
+                      Fill in the details below. Click save when you're done.
+                  </DialogDescription>
+              </DialogHeader>
+              <CustomerForm 
+                  onSave={handleSaveNewCustomer}
+                  onCancel={() => setIsAddCustomerDialogOpen(false)}
               />
-              <FormField
-                control={form.control}
-                name="dieselExpense"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Diesel Expense (₹)</FormLabel>
-                    <FormControl>
-                      <Input type="number" placeholder="e.g., 500" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="commissionPaid"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Commission Paid (₹)</FormLabel>
-                    <FormControl>
-                      <Input type="number" placeholder="e.g., 300" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="balanceCashReturned"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Balance Cash Returned (₹)</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        placeholder="e.g., 1200"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-          </CardContent>
-        </Card>
-        
-        <Button type="submit" className="w-full md:w-auto" disabled={form.formState.isSubmitting}>
-          {form.formState.isSubmitting ? "Saving..." : (isEditMode ? "Save Changes" : "Submit Report")}
-        </Button>
-      </form>
-    </Form>
+          </DialogContent>
+      </Dialog>
+    </>
   );
 }
