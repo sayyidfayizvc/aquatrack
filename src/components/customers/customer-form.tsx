@@ -19,14 +19,23 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { customerSchema, type Customer } from "./schema";
+import { type Customer } from "./schema";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { getAreas, addArea } from "@/lib/storage";
 
-const customerFormSchema = customerSchema.omit({ id: true });
+// Define a stricter schema specifically for form validation
+const customerFormSchema = z.object({
+    name: z.string().min(1, 'Name is required'),
+    phone: z.string().min(1, 'Phone number is required'),
+    area: z.string().min(1, 'Area is required'),
+    address: z.string().optional(),
+    pricePerCan: z.coerce.number().positive('Price must be positive'),
+    active: z.coerce.boolean(),
+});
+
 type CustomerFormValues = z.infer<typeof customerFormSchema>;
 
 interface CustomerFormProps {
@@ -75,8 +84,8 @@ export function CustomerForm({ initialData, onSave, onCancel }: CustomerFormProp
         resolver: zodResolver(customerFormSchema),
         defaultValues: initialData ? {
             name: initialData.name,
-            phone: initialData.phone,
-            area: initialData.area,
+            phone: initialData.phone || "",
+            area: initialData.area || "",
             address: initialData.address || "",
             pricePerCan: initialData.pricePerCan,
             active: initialData.active,
