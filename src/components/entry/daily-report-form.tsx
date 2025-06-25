@@ -123,7 +123,15 @@ const CustomerSelector = ({
               </FormControl>
             </PopoverTrigger>
             <PopoverContent className="w-full p-0">
-              <Command>
+              <Command
+                filter={(value, search) => {
+                  const customer = customers.find((c) => c.id === value);
+                  if (customer && customer.name.toLowerCase().includes(search.toLowerCase())) {
+                    return 1;
+                  }
+                  return 0;
+                }}
+              >
                 <CommandInput placeholder="Search customer..." />
                 <CommandList>
                   <CommandEmpty>
@@ -240,11 +248,10 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     "newConnections"
   ]);
 
-  const watchedFieldValues = form.getValues();
-
   useEffect(() => {
     if (isBalanceManuallySet || form.formState.isSubmitting) return;
 
+    const watchedFieldValues = form.getValues();
     const cashFromSales = (watchedFieldValues.cashSaleCans || 0) * avgPrice;
     const cashFromPaymentsValue = (watchedFieldValues.creditPayments || []).reduce((sum: number, p: any) => sum + (p.amount || 0), 0);
     const cashFromNewConnections = (watchedFieldValues.newConnections || []).reduce((sum: number, p: any) => sum + (p.amount || 0), 0);
@@ -262,7 +269,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
         }
     }
   }, [
-      watchedFieldValues, 
+      watchedFields,
       avgPrice, 
       form, 
       isBalanceManuallySet
