@@ -250,7 +250,6 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                         <CommandGroup heading="Customers">
                             {customers.map((c) => (
                                 <CommandItem
-                                    value={c.name}
                                     key={c.id}
                                     onSelect={() => {
                                         form.setValue(fieldName, c.id);
