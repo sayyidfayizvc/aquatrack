@@ -1,3 +1,4 @@
+
 import { z } from "zod";
 
 const firestoreDatePreprocessor = (arg: any) => {
@@ -14,6 +15,7 @@ export const transactionCategories = [
   'Sales Revenue', 
   'Rent', 
   'New Can Purchase', 
+  'New Connection Fee',
   'Refill Cost', 
   'Vehicle Loan Payment', 
   'Vehicle Repair', 
@@ -41,3 +43,4 @@ export const transactionSchema = z.object({
 
 export type Transaction = z.infer<typeof transactionSchema>;
 export type TransactionCategory = z.infer<typeof transactionCategoryEnum>;
+

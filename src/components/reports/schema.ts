@@ -34,6 +34,10 @@ export const reportSchema = z.object({
       customerId: z.string(),
       amount: z.number(),
   })).optional(),
+  newConnections: z.array(z.object({
+      customerId: z.string(),
+      amount: z.number(),
+  })).optional(),
   creditReturns: z.array(z.object({
       customerId: z.string(),
       cans: z.number(),
@@ -42,3 +46,4 @@ export const reportSchema = z.object({
 
 
 export type Report = z.infer<typeof reportSchema>
+

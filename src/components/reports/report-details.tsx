@@ -33,6 +33,7 @@ export function ReportDetails({ report, customers }: ReportDetailsProps) {
     }, 0);
 
     const totalCreditPayments = (report.creditPayments || []).reduce((sum, p) => sum + p.amount, 0);
+    const totalNewConnectionFees = (report.newConnections || []).reduce((sum, p) => sum + p.amount, 0);
 
 
     return (
@@ -96,6 +97,16 @@ export function ReportDetails({ report, customers }: ReportDetailsProps) {
                                 </div>
                             ))
                         ) : <p className="text-muted-foreground">No credit payments recorded.</p>}
+                        <Separator />
+                        <h4 className="font-semibold pt-2">New Connection Fees ({formatCurrency(totalNewConnectionFees)})</h4>
+                        {report.newConnections && report.newConnections.length > 0 ? (
+                            report.newConnections.map((p, i) => (
+                                <div key={i} className="flex justify-between">
+                                    <span>{getCustomerName(p.customerId)}:</span> 
+                                    <span>{formatCurrency(p.amount)}</span>
+                                </div>
+                            ))
+                        ) : <p className="text-muted-foreground">No new connections recorded.</p>}
                     </CardContent>
                 </Card>
             </div>

@@ -33,6 +33,7 @@ export function ReportInvoice({ report, customers }: ReportInvoiceProps) {
     const totalRevenue = cashSaleRevenue + creditSaleRevenue + gpaySaleRevenue;
 
     const totalCreditPayments = (report.creditPayments || []).reduce((sum, p) => sum + p.amount, 0);
+    const totalNewConnectionFees = (report.newConnections || []).reduce((sum, p) => sum + p.amount, 0);
     const totalExpenses = report.foodExpense + report.dieselExpense + report.commissionPaid;
 
     return (
@@ -93,6 +94,7 @@ export function ReportInvoice({ report, customers }: ReportInvoiceProps) {
                      <h3 className="text-lg font-semibold border-b pb-2 mb-2">Payments & Expenses</h3>
                      <div className="space-y-1">
                         <div className="flex justify-between"><span>Credit Payments Rcvd:</span><span>{formatCurrency(totalCreditPayments)}</span></div>
+                        <div className="flex justify-between"><span>New Connection Fees:</span><span>{formatCurrency(totalNewConnectionFees)}</span></div>
                         <div className="flex justify-between text-red-600"><span>Food Expense:</span><span>-{formatCurrency(report.foodExpense)}</span></div>
                         <div className="flex justify-between text-red-600"><span>Diesel Expense:</span><span>-{formatCurrency(report.dieselExpense)}</span></div>
                         <div className="flex justify-between text-red-600"><span>Commission:</span><span>-{formatCurrency(report.commissionPaid)}</span></div>

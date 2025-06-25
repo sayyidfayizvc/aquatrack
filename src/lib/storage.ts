@@ -73,12 +73,11 @@ export const saveReport = async (report: Report): Promise<Report> => {
     let savedReport: Report;
 
     const batch = writeBatch(db);
+    const customers = await getCustomers();
+    const customerMap = new Map(customers.map(c => [c.id, c.name]));
     
     // Create transactions for any credit payments recorded in the report
     if (data.creditPayments && data.creditPayments.length > 0) {
-        const customers = await getCustomers();
-        const customerMap = new Map(customers.map(c => [c.id, c.name]));
-
         for (const payment of data.creditPayments) {
             const transactionData: Omit<Transaction, 'id'> = {
                 date: data.date,
@@ -92,6 +91,25 @@ export const saveReport = async (report: Report): Promise<Report> => {
             batch.set(newTransactionRef, transactionData);
         }
     }
+    
+    // Create transactions for new connection fees
+    if (data.newConnections && data.newConnections.length > 0) {
+        for (const connection of data.newConnections) {
+            if (connection.amount > 0) { // Only create a transaction if they paid something
+                const transactionData: Omit<Transaction, 'id'> = {
+                    date: data.date,
+                    description: `New connection fee from ${customerMap.get(connection.customerId) || 'Unknown Customer'}`,
+                    type: 'income',
+                    category: 'New Connection Fee',
+                    amount: connection.amount,
+                    customerId: connection.customerId,
+                };
+                const newTransactionRef = doc(collection(db, 'transactions'));
+                batch.set(newTransactionRef, transactionData);
+            }
+        }
+    }
+
 
     if (isNew) {
         const reportRef = doc(collection(db, 'reports'));
