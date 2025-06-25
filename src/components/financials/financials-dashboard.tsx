@@ -7,9 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { getTransactions, saveTransaction, deleteTransaction, getReports } from "@/lib/storage";
+import { getTransactions, saveTransaction, deleteTransaction } from "@/lib/storage";
 import { Transaction } from "./schema";
-import { Report } from "@/components/reports/schema";
 import { TransactionForm } from "./transaction-form";
 import { getColumns } from "./columns";
 import { DataTable } from "./data-table";
@@ -17,7 +16,6 @@ import { Loader } from "@/components/ui/loader";
 
 export function FinancialsDashboard() {
     const [transactions, setTransactions] = useState<Transaction[]>([]);
-    const [reports, setReports] = useState<Report[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingTransaction, setEditingTransaction] = useState<Transaction | undefined>();
@@ -26,12 +24,8 @@ export function FinancialsDashboard() {
     const refreshData = useCallback(async () => {
         setIsLoading(true);
         try {
-            const [transactionsData, reportsData] = await Promise.all([
-              getTransactions(),
-              getReports()
-            ]);
+            const transactionsData = await getTransactions();
             setTransactions(transactionsData);
-            setReports(reportsData);
         } catch (error) {
             toast({
                 title: "Error fetching financial data",
@@ -78,6 +72,14 @@ export function FinancialsDashboard() {
     };
 
     const handleDeleteTransaction = async (transaction: Transaction) => {
+        if (transaction.reportId) {
+            toast({
+                title: "Action Not Allowed",
+                description: "This transaction is linked to a daily report. Please edit or delete the report to change this entry.",
+                variant: "destructive",
+            });
+            return;
+        }
         try {
             await deleteTransaction(transaction.id);
             await refreshData();
@@ -97,27 +99,23 @@ export function FinancialsDashboard() {
     const formatCurrency = (amount: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(amount);
 
     const summary = useMemo(() => {
-        const manualIncome = transactions
+        const totalIncome = transactions
             .filter(t => t.type === 'income')
             .reduce((acc, t) => acc + t.amount, 0);
-
-        const reportIncome = reports.reduce((acc, r) => acc + r.balanceCashReturned, 0);
-
-        const totalIncome = manualIncome + reportIncome;
         
         const totalExpense = transactions
             .filter(t => t.type === 'expense')
             .reduce((acc, t) => acc + t.amount, 0);
             
         return { income: totalIncome, expense: totalExpense };
-    }, [transactions, reports]);
+    }, [transactions]);
     
     const netProfit = summary.income - summary.expense;
 
     const columns = useMemo(() => getColumns({
         onEdit: handleOpenForm,
         onDelete: handleDeleteTransaction
-    }), []);
+    }), [handleDeleteTransaction]);
 
 
     return (

@@ -23,13 +23,9 @@ export default async function DashboardPage() {
     // --- Stat Card Calculations ---
     const activeCustomers = customers.filter(c => c.active).length;
 
-    const manualIncome = transactions
+    const totalRevenue = transactions
         .filter(t => t.type === 'income')
         .reduce((sum, t) => sum + t.amount, 0);
-    
-    const reportIncome = reports.reduce((sum, r) => sum + r.balanceCashReturned, 0);
-
-    const totalRevenue = manualIncome + reportIncome;
 
     const totalExpenses = transactions
         .filter(t => t.type === 'expense')

@@ -73,13 +73,27 @@ export const getReports = (options?: { startDate?: Date, endDate?: Date }): Prom
 export const saveReport = async (report: Report): Promise<Report> => {
     const isNew = report.id.startsWith('REP_NEW');
     const { id, ...data } = report;
-    let savedReport: Report;
 
     const batch = writeBatch(db);
     const customers = await getCustomers();
     const customerMap = new Map(customers.map(c => [c.id, c.name]));
     
-    // Create transactions for any credit payments recorded in the report
+    // Determine Report ID ahead of time to link transactions
+    const reportRef = isNew ? doc(collection(db, 'reports')) : doc(db, 'reports', id);
+    const finalReportId = reportRef.id;
+
+    // On edit, we remove all old associated transactions and regenerate them to avoid duplicates.
+    if (!isNew) {
+        const q = query(collection(db, "transactions"), where("reportId", "==", finalReportId));
+        const oldTransactions = await getDocs(q);
+        oldTransactions.forEach(doc => {
+            batch.delete(doc.ref);
+        });
+    }
+
+    // --- Regenerate all transactions linked to this report ---
+
+    // Credit Payments
     if (data.creditPayments && data.creditPayments.length > 0) {
         for (const payment of data.creditPayments) {
             const transactionData: Omit<Transaction, 'id'> = {
@@ -89,16 +103,17 @@ export const saveReport = async (report: Report): Promise<Report> => {
                 category: 'Credit Payment',
                 amount: payment.amount,
                 customerId: payment.customerId,
+                reportId: finalReportId,
             };
             const newTransactionRef = doc(collection(db, 'transactions'));
             batch.set(newTransactionRef, transactionData);
         }
     }
     
-    // Create transactions for new connection fees
+    // New Connection Fees
     if (data.newConnections && data.newConnections.length > 0) {
         for (const connection of data.newConnections) {
-            if (connection.amount > 0) { // Only create a transaction if they paid something
+            if (connection.amount > 0) {
                 const transactionData: Omit<Transaction, 'id'> = {
                     date: new Date(data.date + 'T00:00:00'),
                     description: `New connection fee from ${customerMap.get(connection.customerId) || 'Unknown Customer'}`,
@@ -106,6 +121,7 @@ export const saveReport = async (report: Report): Promise<Report> => {
                     category: 'New Connection Fee',
                     amount: connection.amount,
                     customerId: connection.customerId,
+                    reportId: finalReportId,
                 };
                 const newTransactionRef = doc(collection(db, 'transactions'));
                 batch.set(newTransactionRef, transactionData);
@@ -113,7 +129,7 @@ export const saveReport = async (report: Report): Promise<Report> => {
         }
     }
 
-    // Create transactions for disconnections (deposit returns)
+    // Disconnections (deposit returns) -> Expense
     if (data.disconnections && data.disconnections.length > 0) {
         for (const disconnection of data.disconnections) {
             if (disconnection.depositReturned > 0) {
@@ -124,6 +140,7 @@ export const saveReport = async (report: Report): Promise<Report> => {
                     category: 'Other',
                     amount: disconnection.depositReturned,
                     customerId: disconnection.customerId,
+                    reportId: finalReportId,
                 };
                 const newTransactionRef = doc(collection(db, 'transactions'));
                 batch.set(newTransactionRef, transactionData);
@@ -131,22 +148,44 @@ export const saveReport = async (report: Report): Promise<Report> => {
         }
     }
 
-
-    if (isNew) {
-        const reportRef = doc(collection(db, 'reports'));
-        batch.set(reportRef, data);
-        savedReport = { ...report, id: reportRef.id };
-    } else {
-        const reportRef = doc(db, 'reports', id);
-        batch.set(reportRef, data);
-        savedReport = report;
+    // Report's cash balance -> Income
+    if (data.balanceCashReturned > 0) {
+        const transactionData: Omit<Transaction, 'id'> = {
+            date: new Date(data.date + 'T00:00:00'),
+            description: `Cash from daily report: ${data.salesmanName}`,
+            type: 'income',
+            category: 'Sales Revenue',
+            amount: data.balanceCashReturned,
+            reportId: finalReportId,
+        };
+        const newTransactionRef = doc(collection(db, 'transactions'));
+        batch.set(newTransactionRef, transactionData);
     }
+
+    // --- Save the report itself ---
+    batch.set(reportRef, data);
     
     await batch.commit();
-    return savedReport;
+    return { ...report, id: finalReportId };
 };
 
-export const deleteReport = (id: string): Promise<void> => deleteDocument('reports', id);
+export const deleteReport = async (id: string): Promise<void> => {
+    const batch = writeBatch(db);
+
+    // Delete the report itself
+    const reportRef = doc(db, 'reports', id);
+    batch.delete(reportRef);
+
+    // Find and delete all associated transactions to prevent orphaned data
+    const q = query(collection(db, "transactions"), where("reportId", "==", id));
+    const linkedTransactions = await getDocs(q);
+    linkedTransactions.forEach(doc => {
+        batch.delete(doc.ref);
+    });
+
+    await batch.commit();
+};
+
 
 // --- Transaction Functions ---
 export const getTransactions = (): Promise<Transaction[]> => getCollection('transactions', transactionSchema);

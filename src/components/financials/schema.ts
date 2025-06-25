@@ -39,8 +39,8 @@ export const transactionSchema = z.object({
   category: transactionCategoryEnum,
   amount: z.coerce.number().positive("Amount must be a positive number."),
   customerId: z.string().optional(),
+  reportId: z.string().optional(),
 });
 
 export type Transaction = z.infer<typeof transactionSchema>;
 export type TransactionCategory = z.infer<typeof transactionCategoryEnum>;
-
