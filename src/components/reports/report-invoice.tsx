@@ -50,7 +50,7 @@ export function ReportInvoice({ report, customers }: ReportInvoiceProps) {
                 </div>
                 <div className="text-right">
                     <h2 className="text-xl font-semibold">Daily Report</h2>
-                    <p className="text-sm">Date: {new Date(report.date).toLocaleDateString('en-GB')}</p>
+                    <p className="text-sm">Date: {new Date(report.date + 'T00:00:00').toLocaleDateString('en-GB')}</p>
                 </div>
             </header>
 

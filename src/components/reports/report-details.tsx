@@ -43,7 +43,7 @@ export function ReportDetails({ report, customers }: ReportDetailsProps) {
                     <CardTitle>Summary</CardTitle>
                 </CardHeader>
                 <CardContent className="grid grid-cols-2 gap-4">
-                    <div><span className="font-semibold">Date:</span> {new Date(report.date).toLocaleDateString()}</div>
+                    <div><span className="font-semibold">Date:</span> {new Date(report.date + 'T00:00:00').toLocaleDateString()}</div>
                     <div><span className="font-semibold">Salesman:</span> {report.salesmanName}</div>
                     <div><span className="font-semibold">Cans Loaded:</span> {report.loadedCans}</div>
                     <div><span className="font-semibold">Empties Returned:</span> {report.emptyCansReturned}</div>

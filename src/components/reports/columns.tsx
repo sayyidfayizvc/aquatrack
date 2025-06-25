@@ -66,7 +66,7 @@ export const getColumns = ({ onEdit, onDelete, onViewDetails }: GetColumnsProps)
       )
     },
     cell: ({ row }) => {
-        const date = new Date(row.getValue("date"))
+        const date = new Date(row.getValue("date") + 'T00:00:00');
         return <div>{format(date, "PPP")}</div>
     }
   },

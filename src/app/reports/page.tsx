@@ -154,7 +154,7 @@ export default function ReportsPage() {
         await refreshData();
         toast({
             title: "Report Deleted",
-            description: `Report for ${reportToDelete.salesmanName} on ${format(new Date(reportToDelete.date), "PPP")} has been deleted.`
+            description: `Report for ${reportToDelete.salesmanName} on ${format(new Date(reportToDelete.date + 'T00:00:00'), "PPP")} has been deleted.`
         });
     } catch (error) {
          toast({

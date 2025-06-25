@@ -1,19 +1,10 @@
 
 import { z } from "zod"
 
-const firestoreDatePreprocessor = (arg: any) => {
-    if (arg && typeof arg.toDate === 'function') {
-        return arg.toDate();
-    }
-    if (typeof arg === 'string' || arg instanceof Date) {
-        return new Date(arg);
-    }
-    return arg;
-};
-
+// We no longer use a preprocessor for dates in reports, as we store them as strings.
 export const reportSchema = z.object({
   id: z.string(),
-  date: z.preprocess(firestoreDatePreprocessor, z.date()),
+  date: z.string(),
   salesmanName: z.string(),
   cashSaleCans: z.number(),
   loadedCans: z.number(),
@@ -51,4 +42,3 @@ export const reportSchema = z.object({
 
 
 export type Report = z.infer<typeof reportSchema>
-

@@ -48,7 +48,7 @@ export default async function DashboardPage() {
     }).reverse();
 
     reports.forEach(report => {
-        const reportDate = report.date;
+        const reportDate = new Date(report.date + 'T00:00:00');
         if (reportDate >= subMonths(new Date(), 12)) {
             const monthName = format(reportDate, "MMM");
             const monthData = monthlyCanData.find(m => m.name === monthName);
@@ -103,7 +103,7 @@ export default async function DashboardPage() {
         const totalRevenue = creditRevenue + gpayRevenue + cashRevenue;
 
         return {
-            date: report.date,
+            date: new Date(report.date + 'T00:00:00'),
             salesmanName: report.salesmanName,
             totalRevenue: formatCurrency(totalRevenue),
             netCash: formatCurrency(report.balanceCashReturned),

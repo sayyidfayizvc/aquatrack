@@ -223,7 +223,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     creditPayments: initialData.creditPayments || [],
     newConnections: initialData.newConnections || [],
     disconnections: initialData.disconnections || [],
-    date: new Date(initialData.date),
+    date: new Date(initialData.date + 'T00:00:00'),
   } : {
       date: new Date(),
       salesmanName: "",
@@ -292,7 +292,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
             creditPayments: initialData.creditPayments || [],
             newConnections: initialData.newConnections || [],
             disconnections: initialData.disconnections || [],
-            date: new Date(initialData.date),
+            date: new Date(initialData.date + 'T00:00:00'),
         });
         setIsBalanceManuallySet(true);
     }
@@ -327,6 +327,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     const reportToSave: Report = {
         ...data,
         id: initialData?.id || `REP_NEW_${Date.now()}`,
+        date: format(data.date, "yyyy-MM-dd"),
     };
 
     try {

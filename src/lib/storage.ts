@@ -2,6 +2,7 @@
 import { db } from './firebase';
 import { collection, getDocs, getDoc, doc, addDoc, setDoc, deleteDoc, query, where, type Query, writeBatch } from 'firebase/firestore';
 import { z } from "zod";
+import { format } from 'date-fns';
 
 import { type Customer, customerSchema } from "@/components/customers/schema";
 import { type Report, reportSchema } from "@/components/reports/schema";
@@ -60,7 +61,9 @@ export const deleteCustomer = (id: string): Promise<void> => deleteDocument('cus
 export const getReports = (options?: { startDate?: Date, endDate?: Date }): Promise<Report[]> => {
     const reportsRef = collection(db, 'reports');
     if (options?.startDate && options?.endDate) {
-        const q = query(reportsRef, where('date', '>=', options.startDate), where('date', '<=', options.endDate));
+        const startDateStr = format(options.startDate, 'yyyy-MM-dd');
+        const endDateStr = format(options.endDate, 'yyyy-MM-dd');
+        const q = query(reportsRef, where('date', '>=', startDateStr), where('date', '<=', endDateStr));
         return getCollectionWithQuery(q, reportSchema);
     }
     const q = query(reportsRef);
@@ -80,7 +83,7 @@ export const saveReport = async (report: Report): Promise<Report> => {
     if (data.creditPayments && data.creditPayments.length > 0) {
         for (const payment of data.creditPayments) {
             const transactionData: Omit<Transaction, 'id'> = {
-                date: data.date,
+                date: new Date(data.date + 'T00:00:00'),
                 description: `Credit payment from ${customerMap.get(payment.customerId) || 'Unknown Customer'} via daily report`,
                 type: 'income',
                 category: 'Credit Payment',
@@ -97,7 +100,7 @@ export const saveReport = async (report: Report): Promise<Report> => {
         for (const connection of data.newConnections) {
             if (connection.amount > 0) { // Only create a transaction if they paid something
                 const transactionData: Omit<Transaction, 'id'> = {
-                    date: data.date,
+                    date: new Date(data.date + 'T00:00:00'),
                     description: `New connection fee from ${customerMap.get(connection.customerId) || 'Unknown Customer'}`,
                     type: 'income',
                     category: 'New Connection Fee',
@@ -115,7 +118,7 @@ export const saveReport = async (report: Report): Promise<Report> => {
         for (const disconnection of data.disconnections) {
             if (disconnection.depositReturned > 0) {
                 const transactionData: Omit<Transaction, 'id'> = {
-                    date: data.date,
+                    date: new Date(data.date + 'T00:00:00'),
                     description: `Deposit returned to ${customerMap.get(disconnection.customerId) || 'Unknown Customer'}`,
                     type: 'expense',
                     category: 'Other',
