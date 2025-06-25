@@ -2,10 +2,10 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { PlusCircle, TrendingUp, TrendingDown, IndianRupee } from "lucide-react";
+import { PlusCircle, TrendingUp, TrendingDown, IndianRupee, Utensils, Fuel, Handshake } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription as FormDialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { getTransactions, saveTransaction, deleteTransaction } from "@/lib/storage";
 import { Transaction } from "./schema";
@@ -106,8 +106,20 @@ export function FinancialsDashboard() {
         const totalExpense = transactions
             .filter(t => t.type === 'expense')
             .reduce((acc, t) => acc + t.amount, 0);
+
+        const food = transactions
+            .filter(t => t.category === 'Food Expense')
+            .reduce((acc, t) => acc + t.amount, 0);
+        
+        const diesel = transactions
+            .filter(t => t.category === 'Diesel Expense')
+            .reduce((acc, t) => acc + t.amount, 0);
+
+        const commission = transactions
+            .filter(t => t.category === 'Commission')
+            .reduce((acc, t) => acc + t.amount, 0);
             
-        return { income: totalIncome, expense: totalExpense };
+        return { income: totalIncome, expense: totalExpense, food, diesel, commission };
     }, [transactions]);
     
     const netProfit = summary.income - summary.expense;
@@ -149,6 +161,42 @@ export function FinancialsDashboard() {
                     </CardContent>
                 </Card>
             </div>
+            <Card>
+                <CardHeader>
+                    <CardTitle className="text-lg font-medium">Operational Expenses</CardTitle>
+                    <CardDescription>Summary of key expenses from daily reports.</CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-4 md:grid-cols-3">
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Food Expenses</CardTitle>
+                            <Utensils className="h-4 w-4 text-muted-foreground" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold">{formatCurrency(summary.food)}</div>
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Diesel Expenses</CardTitle>
+                            <Fuel className="h-4 w-4 text-muted-foreground" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold">{formatCurrency(summary.diesel)}</div>
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Commission Paid</CardTitle>
+                            <Handshake className="h-4 w-4 text-muted-foreground" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold">{formatCurrency(summary.commission)}</div>
+                        </CardContent>
+                    </Card>
+                </CardContent>
+            </Card>
+
             <div className="flex justify-end">
                  <Button onClick={() => handleOpenForm()}>
                     <PlusCircle className="mr-2 h-4 w-4" />
@@ -162,9 +210,9 @@ export function FinancialsDashboard() {
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>{editingTransaction ? 'Edit Transaction' : 'Add New Transaction'}</DialogTitle>
-                        <DialogDescription>
+                        <FormDialogDescription>
                             Fill in the details below to log income or an expense.
-                        </DialogDescription>
+                        </FormDialogDescription>
                     </DialogHeader>
                     <TransactionForm 
                         initialData={editingTransaction}

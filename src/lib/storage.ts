@@ -87,7 +87,6 @@ export const saveReport = async (report: Report): Promise<Report> => {
     const batch = writeBatch(db);
     const customers = await getCustomers();
     const customerMap = new Map(customers.map(c => [c.id, c.name]));
-    const avgPrice = customers.length > 0 ? customers.reduce((sum, c) => sum + c.pricePerCan, 0) / customers.length : 70;
     
     // Determine Report ID ahead of time to link transactions
     const reportRef = isNew ? doc(collection(db, 'reports')) : doc(db, 'reports', id);
@@ -103,6 +102,21 @@ export const saveReport = async (report: Report): Promise<Report> => {
     }
     
     const reportDate = new Date(data.date + 'T00:00:00');
+
+    // --- Calculate total amounts from report sub-arrays ---
+    const totalCreditPayments = (data.creditPayments || []).reduce((sum, p) => sum + p.amount, 0);
+    const totalNewConnectionFees = (data.newConnections || []).reduce((sum, p) => sum + p.amount, 0);
+    const totalDepositReturned = (data.disconnections || []).reduce((sum, d) => sum + d.depositReturned, 0);
+    const totalExpenses = (data.foodExpense || 0) + (data.dieselExpense || 0) + (data.commissionPaid || 0);
+
+    // This is the cash purely from selling cans for cash.
+    // It's derived from the final cash balance, accounting for all other cash movements.
+    const cashFromSales = data.balanceCashReturned 
+                        + totalExpenses 
+                        + totalDepositReturned 
+                        - totalCreditPayments 
+                        - totalNewConnectionFees;
+
 
     // --- Regenerate all transactions linked to this report ---
 
@@ -161,19 +175,16 @@ export const saveReport = async (report: Report): Promise<Report> => {
     }
     
     // Cash Sales -> Income
-    if (data.cashSaleCans > 0) {
-        const cashSaleRevenue = data.cashSaleCans * avgPrice;
-        if (cashSaleRevenue > 0) {
-            const transactionData: Omit<Transaction, 'id'> = {
-                date: reportDate,
-                description: `Cash sales from daily report: ${data.salesmanName}`,
-                type: 'income',
-                category: 'Sales Revenue',
-                amount: cashSaleRevenue,
-                reportId: finalReportId,
-            };
-            batch.set(doc(collection(db, 'transactions')), transactionData);
-        }
+    if (cashFromSales > 0) {
+        const transactionData: Omit<Transaction, 'id'> = {
+            date: reportDate,
+            description: `Cash sales from daily report: ${data.salesmanName}`,
+            type: 'income',
+            category: 'Sales Revenue',
+            amount: cashFromSales,
+            reportId: finalReportId,
+        };
+        batch.set(doc(collection(db, 'transactions')), transactionData);
     }
 
     // Food Expense -> Expense
