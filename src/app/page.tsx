@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Activity, Droplets, Users, IndianRupee, CircleDollarSign, CreditCard } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import StatCard from "@/components/dashboard/stat-card";
 import { OverviewChart } from "@/components/dashboard/overview-chart";
 import { RecentReports } from "@/components/dashboard/recent-reports";
@@ -37,21 +37,20 @@ export default async function DashboardPage() {
     }, 0);
     
     // --- Overview Chart Calculation (Last 12 Months) ---
-    const monthlyRevenueData = Array.from({ length: 12 }, (_, i) => {
+    const monthlyCanData = Array.from({ length: 12 }, (_, i) => {
         const d = subMonths(new Date(), i);
-        return { name: format(d, "MMM"), total: 0 };
+        return { name: format(d, "MMM"), credit: 0, cashAndGpay: 0 };
     }).reverse();
 
-    transactions.forEach(t => {
-        if (t.type === 'income') {
-            const transactionDate = t.date;
-            if (transactionDate >= subMonths(new Date(), 12)) {
-                 const monthIndex = getMonth(transactionDate);
-                 const monthName = format(transactionDate, "MMM");
-                 const monthData = monthlyRevenueData.find(m => m.name === monthName);
-                 if (monthData) {
-                     monthData.total += t.amount;
-                 }
+    reports.forEach(report => {
+        const reportDate = report.date;
+        if (reportDate >= subMonths(new Date(), 12)) {
+            const monthName = format(reportDate, "MMM");
+            const monthData = monthlyCanData.find(m => m.name === monthName);
+            if (monthData) {
+                monthData.credit += report.creditSales.reduce((sum, sale) => sum + sale.cans, 0);
+                const gpayCans = report.gpaySales.reduce((sum, sale) => sum + sale.cans, 0);
+                monthData.cashAndGpay += report.cashSaleCans + gpayCans;
             }
         }
     });
@@ -162,10 +161,13 @@ export default async function DashboardPage() {
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
           <Card className="col-span-4">
             <CardHeader>
-              <CardTitle>Overview</CardTitle>
+              <CardTitle>Monthly Sales (Cans)</CardTitle>
+              <CardDescription>
+                Cash/GPay vs. Credit sales over the last 12 months.
+              </CardDescription>
             </CardHeader>
             <CardContent className="pl-2">
-              <OverviewChart data={monthlyRevenueData} />
+              <OverviewChart data={monthlyCanData} />
             </CardContent>
           </Card>
           <Card className="col-span-4 lg:col-span-3">
