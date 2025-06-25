@@ -4,6 +4,8 @@
 import { useMemo, useState, useEffect, useCallback } from "react"
 import { Download, CalendarIcon } from "lucide-react"
 import { format, startOfMonth, endOfMonth } from "date-fns"
+import { jsPDF } from "jspdf"
+import html2canvas from "html2canvas"
 
 import { getColumns } from "@/components/reports/columns"
 import { DataTable } from "@/components/reports/data-table"
@@ -26,6 +28,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { useToast } from "@/hooks/use-toast"
 import { ReportDetails } from "@/components/reports/report-details"
+import { ReportInvoice } from "@/components/reports/report-invoice"
 import { getReports, deleteReport, getCustomers } from "@/lib/storage"
 import { type Customer } from "@/components/customers/schema"
 import { Loader } from "@/components/ui/loader"
@@ -45,6 +48,10 @@ export default function ReportsPage() {
 
   const [isViewDialogOpen, setIsViewDialogOpen] = useState(false);
   const [reportToView, setReportToView] = useState<Report | undefined>();
+  
+  const [rowSelection, setRowSelection] = useState({});
+  const [reportsToPrint, setReportsToPrint] = useState<Report[]>([]);
+  const [isGenerating, setIsGenerating] = useState(false);
 
   const { toast } = useToast();
 
@@ -76,6 +83,51 @@ export default function ReportsPage() {
   useEffect(() => {
     refreshData();
   }, [refreshData]);
+
+  useEffect(() => {
+    if (reportsToPrint.length === 0 || !isGenerating) return;
+
+    const generatePdf = async () => {
+        const invoiceContainer = document.getElementById('invoice-container');
+        if (!invoiceContainer || invoiceContainer.children.length === 0) {
+            toast({ title: "Generation Error", description: "Could not find invoice content to generate PDF.", variant: "destructive" });
+            setIsGenerating(false);
+            setReportsToPrint([]);
+            return;
+        };
+
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const canvasElements = Array.from(invoiceContainer.children);
+        
+        for (let i = 0; i < canvasElements.length; i++) {
+            const canvas = await html2canvas(canvasElements[i] as HTMLElement, { scale: 2 });
+            const imgData = canvas.toDataURL('image/png');
+            const pdfWidth = pdf.internal.pageSize.getWidth();
+            const pdfHeight = pdf.internal.pageSize.getHeight();
+            const imgProps = pdf.getImageProperties(imgData);
+            const ratio = Math.min(pdfWidth / imgProps.width, pdfHeight / imgProps.height);
+            const imgWidth = imgProps.width * ratio;
+            const imgHeight = imgProps.height * ratio;
+            const x = (pdfWidth - imgWidth) / 2;
+            const y = 0;
+            
+            if (i > 0) {
+                pdf.addPage();
+            }
+            pdf.addImage(imgData, 'PNG', x, y, imgWidth, imgHeight);
+        }
+        
+        pdf.save(`AquaTrack_Invoices_${format(new Date(), "yyyy-MM-dd")}.pdf`);
+        setReportsToPrint([]);
+        setIsGenerating(false);
+        setRowSelection({});
+         toast({ title: "Download Complete", description: "Your PDF invoice has been downloaded." });
+    };
+
+    const timer = setTimeout(generatePdf, 500);
+    return () => clearTimeout(timer);
+
+  }, [reportsToPrint, isGenerating, toast]);
 
   const handleEdit = useCallback((report: Report) => {
     setEditingReport(report);
@@ -115,61 +167,16 @@ export default function ReportsPage() {
     }
   }
   
-  const handleExport = () => {
-        if (monthlyReports.length === 0) {
-            toast({
-                title: "No Data to Export",
-                description: "There are no reports for the selected month to export.",
-                variant: "destructive"
-            });
-            return;
-        }
-
-        const headers = [
-            "ID", "Date", "Salesman", "Cans Loaded", "Empties Returned", "Balance Cash",
-            "Food Expense", "Diesel Expense", "Commission", "Cash Sale Cans", 
-            "Credit Sales (Customer;Cans)", "GPay Sales (Customer;Cans)", "Credit Payments (Customer;Amount)"
-        ];
-        
-        const customerMap = new Map(allCustomers.map(c => [c.id, c.name]));
-        
-        const toCsvRow = (report: Report) => [
-            report.id,
-            format(new Date(report.date), "yyyy-MM-dd"),
-            report.salesmanName,
-            report.loadedCans,
-            report.emptyCansReturned,
-            report.balanceCashReturned,
-            report.foodExpense,
-            report.dieselExpense,
-            report.commissionPaid,
-            report.cashSaleCans,
-            `"${report.creditSales.map(s => `${customerMap.get(s.customerId) || s.customerId};${s.cans}`).join('|')}"`,
-            `"${report.gpaySales.map(s => `${customerMap.get(s.customerId) || s.customerId};${s.cans}`).join('|')}"`,
-            `"${(report.creditPayments || []).map(p => `${customerMap.get(p.customerId) || p.customerId};${p.amount}`).join('|')}"`,
-        ].join(',');
-
-        const csvContent = [
-            headers.join(','),
-            ...monthlyReports.map(toCsvRow)
-        ].join('\n');
-
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        const monthName = date ? format(date, "MMMM-yyyy") : "reports";
-        link.href = url;
-        link.setAttribute('download', `AquaTrack_Reports_${monthName}.csv`);
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-        
-        toast({
-            title: "Export Successful",
-            description: "Your monthly report has been downloaded.",
-        });
-    };
+  const handleDownloadInvoices = () => {
+    const selectedIndices = Object.keys(rowSelection).map(Number);
+    if (selectedIndices.length === 0) {
+      toast({ title: "No Reports Selected", description: "Please select one or more reports to download as invoices.", variant: "destructive" });
+      return;
+    }
+    const selected = selectedIndices.map(index => monthlyReports[index]).filter(Boolean);
+    setReportsToPrint(selected);
+    setIsGenerating(true);
+  };
 
   const columns = useMemo(() => getColumns({ 
       onEdit: handleEdit, 
@@ -208,14 +215,21 @@ export default function ReportsPage() {
                       />
                     </PopoverContent>
                 </Popover>
-                <Button onClick={handleExport} className="w-full sm:w-auto">
-                    <Download className="mr-2 h-4 w-4" />
-                    Download Report
+                <Button onClick={handleDownloadInvoices} disabled={isGenerating} className="w-full sm:w-auto">
+                    {isGenerating ? "Generating..." : <><Download className="mr-2 h-4 w-4" /> Download Invoice(s)</>}
                 </Button>
             </div>
         </div>
-        {isLoading ? <Loader /> : <DataTable columns={columns} data={monthlyReports} />}
+        {isLoading ? <Loader /> : <DataTable columns={columns} data={monthlyReports} rowSelection={rowSelection} onRowSelectionChange={setRowSelection} />}
       </div>
+      
+       {reportsToPrint.length > 0 && (
+        <div id="invoice-container" className="absolute -left-[9999px] top-0 z-0 opacity-0">
+          {reportsToPrint.map(report => (
+            <ReportInvoice key={report.id} report={report} customers={allCustomers} />
+          ))}
+        </div>
+      )}
 
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">

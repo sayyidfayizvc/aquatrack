@@ -7,8 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { getTransactions, saveTransaction, deleteTransaction } from "@/lib/storage";
+import { getTransactions, saveTransaction, deleteTransaction, getReports } from "@/lib/storage";
 import { Transaction } from "./schema";
+import { Report } from "@/components/reports/schema";
 import { TransactionForm } from "./transaction-form";
 import { getColumns } from "./columns";
 import { DataTable } from "./data-table";
@@ -16,20 +17,25 @@ import { Loader } from "@/components/ui/loader";
 
 export function FinancialsDashboard() {
     const [transactions, setTransactions] = useState<Transaction[]>([]);
+    const [reports, setReports] = useState<Report[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingTransaction, setEditingTransaction] = useState<Transaction | undefined>();
     const { toast } = useToast();
 
-    const refreshTransactions = useCallback(async () => {
+    const refreshData = useCallback(async () => {
         setIsLoading(true);
         try {
-            const data = await getTransactions();
-            setTransactions(data);
+            const [transactionsData, reportsData] = await Promise.all([
+              getTransactions(),
+              getReports()
+            ]);
+            setTransactions(transactionsData);
+            setReports(reportsData);
         } catch (error) {
             toast({
-                title: "Error fetching transactions",
-                description: "Could not load financial data. Please try again.",
+                title: "Error fetching financial data",
+                description: "Could not load data. Please try again.",
                 variant: "destructive",
             });
         } finally {
@@ -38,8 +44,8 @@ export function FinancialsDashboard() {
     }, [toast]);
 
     useEffect(() => {
-        refreshTransactions();
-    }, [refreshTransactions]);
+        refreshData();
+    }, [refreshData]);
 
     const handleOpenForm = (transaction?: Transaction) => {
         setEditingTransaction(transaction);
@@ -57,7 +63,7 @@ export function FinancialsDashboard() {
         
         try {
             await saveTransaction(data);
-            await refreshTransactions();
+            await refreshData();
             toast({
                 title: `Transaction ${isNew ? 'Created' : 'Updated'}`,
                 description: `Transaction for ${formatCurrency(data.amount)} has been saved.`,
@@ -74,7 +80,7 @@ export function FinancialsDashboard() {
     const handleDeleteTransaction = async (transaction: Transaction) => {
         try {
             await deleteTransaction(transaction.id);
-            await refreshTransactions();
+            await refreshData();
             toast({
                 title: "Transaction Deleted",
                 description: `The transaction has been deleted.`,
@@ -91,15 +97,20 @@ export function FinancialsDashboard() {
     const formatCurrency = (amount: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(amount);
 
     const summary = useMemo(() => {
-        return transactions.reduce((acc, t) => {
-            if (t.type === 'income') {
-                acc.income += t.amount;
-            } else {
-                acc.expense += t.amount;
-            }
-            return acc;
-        }, { income: 0, expense: 0 });
-    }, [transactions]);
+        const manualIncome = transactions
+            .filter(t => t.type === 'income')
+            .reduce((acc, t) => acc + t.amount, 0);
+
+        const reportIncome = reports.reduce((acc, r) => acc + r.balanceCashReturned, 0);
+
+        const totalIncome = manualIncome + reportIncome;
+        
+        const totalExpense = transactions
+            .filter(t => t.type === 'expense')
+            .reduce((acc, t) => acc + t.amount, 0);
+            
+        return { income: totalIncome, expense: totalExpense };
+    }, [transactions, reports]);
     
     const netProfit = summary.income - summary.expense;
 
