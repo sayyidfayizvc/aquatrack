@@ -142,45 +142,28 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     defaultValues,
   });
   
-  const [
-    cashSaleCans,
-    creditPayments,
-    foodExpense,
-    dieselExpense,
-    commissionPaid,
-  ] = form.watch([
-    "cashSaleCans",
-    "creditPayments",
-    "foodExpense",
-    "dieselExpense",
-    "commissionPaid",
-  ]);
+  const formValues = form.watch();
 
   useEffect(() => {
     if (isBalanceManuallySet || form.formState.isSubmitting) return;
 
-    const cashFromSales = (cashSaleCans || 0) * avgPrice;
-    const cashFromPaymentsValue = (creditPayments || []).reduce((sum, p) => sum + (p.amount || 0), 0);
+    const cashFromSales = (formValues.cashSaleCans || 0) * avgPrice;
+    const cashFromPaymentsValue = (formValues.creditPayments || []).reduce((sum, p) => sum + (p.amount || 0), 0);
     const totalCashIn = cashFromSales + cashFromPaymentsValue;
 
-    const totalExpenses = (foodExpense || 0) + (dieselExpense || 0) + (commissionPaid || 0);
+    const totalExpenses = (formValues.foodExpense || 0) + (formValues.dieselExpense || 0) + (formValues.commissionPaid || 0);
 
     const calculatedBalance = totalCashIn - totalExpenses;
     const newBalance = parseFloat(calculatedBalance.toFixed(2));
     
     if (!isNaN(newBalance)) {
-      form.setValue("balanceCashReturned", newBalance, { shouldValidate: true });
+        const currentBalance = form.getValues("balanceCashReturned");
+        if (newBalance !== currentBalance) {
+            form.setValue("balanceCashReturned", newBalance, { shouldValidate: true });
+        }
     }
-  }, [
-    cashSaleCans,
-    foodExpense,
-    dieselExpense,
-    commissionPaid,
-    avgPrice,
-    form,
-    isBalanceManuallySet,
-    JSON.stringify(creditPayments),
-  ]);
+    // Using JSON.stringify on creditPayments to create a stable dependency
+  }, [formValues.cashSaleCans, formValues.foodExpense, formValues.dieselExpense, formValues.commissionPaid, avgPrice, form, isBalanceManuallySet, JSON.stringify(formValues.creditPayments)]);
 
 
   useEffect(() => {
@@ -285,16 +268,11 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
   }) => {
     const [open, setOpen] = useState(false);
     const [filter, setFilter] = useState('');
-
-    const handleAddNewCustomer = () => {
-      setNewCustomerTargetField({ arrayName, index, field: 'customerId' });
-      setIsAddCustomerDialogOpen(true);
-      setOpen(false);
-    };
     
     const filteredCustomers = useMemo(() => {
         if (!filter) return customers;
-        return customers.filter(c => c.name.toLowerCase().includes(filter.toLowerCase()));
+        const lowercasedFilter = filter.toLowerCase();
+        return customers.filter(c => c.name.toLowerCase().includes(lowercasedFilter));
     }, [filter, customers]);
 
     return (
@@ -318,9 +296,13 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
         </PopoverTrigger>
         <PopoverContent className="w-[300px] p-0">
           <Command>
-             <div className="p-1 border-b">
+            <div className="p-1">
                 <Button
-                    onClick={handleAddNewCustomer}
+                    onClick={() => {
+                        setNewCustomerTargetField({ arrayName, index, field: 'customerId' });
+                        setIsAddCustomerDialogOpen(true);
+                        setOpen(false);
+                    }}
                     variant="ghost"
                     className="w-full justify-start text-primary hover:text-primary"
                 >
@@ -332,6 +314,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
               placeholder="Search customer..."
               value={filter}
               onValueChange={setFilter}
+              className="border-t"
             />
             <CommandList>
               <CommandEmpty>No customer found.</CommandEmpty>
