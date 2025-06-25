@@ -153,12 +153,21 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
   useEffect(() => {
     if (isBalanceManuallySet || form.formState.isSubmitting) return;
 
-    const cashFromSales = (formValues.cashSaleCans || 0) * avgPrice;
-    const cashFromPaymentsValue = (formValues.creditPayments || []).reduce((sum, p) => sum + (p.amount || 0), 0);
-    const cashFromNewConnections = (formValues.newConnections || []).reduce((sum, p) => sum + (p.amount || 0), 0);
+    const watchedFields = [
+      formValues.cashSaleCans,
+      formValues.creditPayments,
+      formValues.newConnections,
+      formValues.foodExpense,
+      formValues.dieselExpense,
+      formValues.commissionPaid,
+    ];
+
+    const cashFromSales = (watchedFields[0] || 0) * avgPrice;
+    const cashFromPaymentsValue = (watchedFields[1] || []).reduce((sum: number, p: any) => sum + (p.amount || 0), 0);
+    const cashFromNewConnections = (watchedFields[2] || []).reduce((sum: number, p: any) => sum + (p.amount || 0), 0);
     const totalCashIn = cashFromSales + cashFromPaymentsValue + cashFromNewConnections;
 
-    const totalExpenses = (formValues.foodExpense || 0) + (formValues.dieselExpense || 0) + (formValues.commissionPaid || 0);
+    const totalExpenses = (watchedFields[3] || 0) + (watchedFields[4] || 0) + (watchedFields[5] || 0);
 
     const calculatedBalance = totalCashIn - totalExpenses;
     const newBalance = parseFloat(calculatedBalance.toFixed(2));
@@ -174,11 +183,11 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
       formValues.foodExpense, 
       formValues.dieselExpense, 
       formValues.commissionPaid, 
+      formValues.creditPayments,
+      formValues.newConnections,
       avgPrice, 
       form, 
-      isBalanceManuallySet, 
-      JSON.stringify(formValues.creditPayments),
-      JSON.stringify(formValues.newConnections)
+      isBalanceManuallySet
   ]);
 
 
@@ -263,14 +272,14 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
         
         if (newCustomerTargetField) {
             const { arrayName, index, field } = newCustomerTargetField;
-            form.setValue(`${arrayName}.${index}.${field}` as any, savedCustomer.id);
+            form.setValue(`${arrayName}.${index}.${field}` as any, savedCustomer.id, { shouldValidate: true });
             setNewCustomerTargetField(null);
         }
     } catch (error) {
         console.error("Error saving new customer:", error);
         toast({
             title: "Save failed",
-            description: "Could not save the new customer.",
+            description: "Could not save the new customer. Please check the console for details.",
             variant: "destructive",
         });
     }
@@ -291,14 +300,6 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
   }) => {
     const [open, setOpen] = useState(false);
     
-    const onSelect = (value: string) => {
-      const customerId = customers.find(c => c.name.toLowerCase() === value)?.id;
-      if (customerId) {
-        form.setValue(fieldName, customerId);
-      }
-      setOpen(false);
-    };
-
     return (
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
@@ -306,6 +307,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
             <Button
               variant="outline"
               role="combobox"
+              aria-expanded={open}
               className={cn(
                 "w-full justify-between",
                 !field.value && "text-muted-foreground"
@@ -313,19 +315,15 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
             >
               {field.value
                 ? customers.find((customer) => customer.id === field.value)?.name
-                : "Select customer"}
+                : "Select customer..."}
               <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
             </Button>
           </FormControl>
         </PopoverTrigger>
         <PopoverContent className="w-[300px] p-0">
-          <Command
-            filter={(value, search) => {
-                const customerName = customers.find(c => c.id === value)?.name ?? '';
-                return customerName.toLowerCase().includes(search.toLowerCase()) ? 1 : 0;
-            }}
-          >
-             <div className="p-1">
+          <Command>
+            <CommandInput placeholder="Search customer..." />
+            <div className="p-1 border-b">
                 <Button
                     onClick={(e) => {
                         e.preventDefault();
@@ -340,10 +338,6 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                     Add New Customer
                 </Button>
             </div>
-            <CommandInput
-              placeholder="Search customer..."
-              className="border-t"
-            />
             <CommandList>
               <CommandEmpty>No customer found.</CommandEmpty>
               <CommandGroup>
@@ -351,17 +345,18 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                   <CommandItem
                     value={customer.name}
                     key={customer.id}
-                    onSelect={() => {
-                      form.setValue(fieldName, customer.id);
+                    onSelect={(currentValue) => {
+                      const selectedCustomer = customers.find(c => c.name.toLowerCase() === currentValue.toLowerCase());
+                      if (selectedCustomer) {
+                        form.setValue(fieldName, selectedCustomer.id);
+                      }
                       setOpen(false);
                     }}
                   >
                     <Check
                       className={cn(
                         "mr-2 h-4 w-4",
-                        customer.id === field.value
-                          ? "opacity-100"
-                          : "opacity-0"
+                        field.value === customer.id ? "opacity-100" : "opacity-0"
                       )}
                     />
                     {customer.name}
