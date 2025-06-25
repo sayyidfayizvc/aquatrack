@@ -35,6 +35,9 @@ async function saveDocument<T extends { id: string }>(collectionName: string, it
     const isNew = item.id.startsWith(newIdPrefix);
     const { id, ...data } = item;
 
+    // Remove undefined properties before sending to Firestore
+    Object.keys(data).forEach(key => (data as any)[key] === undefined && delete (data as any)[key]);
+
     if (isNew) {
         const docRef = await addDoc(collection(db, collectionName), data);
         return { ...item, id: docRef.id };
