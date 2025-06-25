@@ -81,35 +81,50 @@ export default function DevGuidePage() {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Core Concept</CardTitle>
+                        <CardTitle>Core Concept: Reading Balances</CardTitle>
                         <CardDescription>
                             Customer balances are not calculated on the fly. They are stored as fields (`creditBalance` and `gpayBalance`) directly on the customer document in Firestore. This makes reading data fast and efficient.
                         </CardDescription>
                     </CardHeader>
+                    <CardContent>
+                         <p>
+                            To get any customer's current balance, you simply need to read their document from the `customers` collection and check the `creditBalance` and `gpayBalance` fields.
+                        </p>
+                    </CardContent>
+                </Card>
+                
+                <Card>
+                    <CardHeader>
+                        <CardTitle>How Balances are Written (The "Backend" Logic)</CardTitle>
+                        <CardDescription>
+                            All logic for updating balances is contained within `src/lib/storage.ts`. This ensures data stays consistent. Your other app does not need to replicate this logic; it only needs to read the final balances.
+                        </CardDescription>
+                    </CardHeader>
                     <CardContent className="space-y-4">
                         <p>
-                            The balances are updated automatically on the server-side whenever a relevant action occurs. The three main triggers for updates are:
+                            Two main functions handle all balance updates:
                         </p>
-                        <ul className="list-disc pl-5 space-y-2 text-sm">
+                         <ul className="list-disc pl-5 space-y-2 text-sm">
                             <li>
-                                <strong>Daily Reports:</strong> When a report is saved, the `saveReport` function in `src/lib/storage.ts` uses a batched write to `increment` the balances of all involved customers.
+                                <strong>`saveReport(report)`:</strong> This is the most complex function, triggered when a Daily Report is saved. It uses a Firestore `writeBatch` to do everything at once:
                                 <ul className="list-circle pl-5 mt-1">
-                                    <li>`creditSales` and `manualCredit` increase the `creditBalance`.</li>
-                                    <li>`gpaySales` increases the `gpayBalance`.</li>
-                                    <li>`creditPayments` (from the report) decrease the `creditBalance`.</li>
+                                    <li>Calculates balance changes from all sales (credit/GPay) and payments.</li>
+                                    <li>Updates the `creditBalance` and `gpayBalance` on multiple customer documents using `increment`.</li>
+                                    <li>Creates new documents in the `transactions` collection for accounting (e.g., Sales Revenue, Expenses).</li>
                                 </ul>
                             </li>
                             <li>
-                                <strong>Financial Transactions:</strong> When a standalone transaction is saved via `saveTransaction`, it also uses `increment`.
+                                <strong>`saveTransaction(transaction)`:</strong> This handles standalone financial entries (e.g., from the Credit or Financials page).
                                  <ul className="list-circle pl-5 mt-1">
-                                    <li>Category 'Credit Payment' decreases `creditBalance`.</li>
-                                    <li>Category 'GPay Payment' decreases `gpayBalance`.</li>
+                                    <li>If the transaction category is 'Credit Payment', 'GPay Payment', or 'Manual Credit', it finds the relevant customer.</li>
+                                    <li>It updates their `creditBalance` or `gpayBalance` using `increment`.</li>
+                                    <li>This also uses a `writeBatch` to ensure the transaction and the balance update happen together.</li>
                                 </ul>
-                            </li>
-                            <li>
-                                <strong>Manual Credit:</strong> Creating a transaction with the category 'Manual Credit' will increase a customer's `creditBalance` but is excluded from profit/loss expense calculations.
                             </li>
                         </ul>
+                         <p className="text-xs text-muted-foreground pt-2">
+                           By using `writeBatch` and `increment`, the system guarantees that all database changes are atomic. This prevents partial updates and ensures your financial data is always reliable.
+                        </p>
                     </CardContent>
                 </Card>
 
