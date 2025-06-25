@@ -212,7 +212,12 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
 
   const CustomerCombobox = ({ field, form, fieldName }: { field: any, form: any, fieldName: string }) => {
     const [open, setOpen] = useState(false);
+    const [search, setSearch] = useState("");
 
+    const filteredCustomers = search
+        ? customers.filter(c => c.name.toLowerCase().includes(search.toLowerCase()))
+        : customers;
+    
     return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -236,28 +241,35 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
         </FormControl>
       </PopoverTrigger>
       <PopoverContent className="w-[300px] p-0">
-        <Command>
-          <CommandInput placeholder="Search customer..." />
+        <Command shouldFilter={false}>
+          <CommandInput 
+            placeholder="Search customer..." 
+            value={search}
+            onValueChange={setSearch}
+          />
           <CommandList>
             <CommandEmpty>No customer found.</CommandEmpty>
             <CommandGroup>
               <CommandItem
+                value="add-new-customer"
                 onSelect={() => {
                   setNewCustomerTargetField(fieldName);
                   setIsAddCustomerDialogOpen(true);
                   setOpen(false);
+                  setSearch("");
                 }}
               >
                 <PlusCircle className="mr-2 h-4 w-4" />
                 <span className="font-medium text-primary">Add New Customer</span>
               </CommandItem>
-              {customers.map((c) => (
+              {filteredCustomers.map((c) => (
                 <CommandItem
                   value={c.id}
                   key={c.id}
                   onSelect={(currentValue) => {
                     form.setValue(fieldName, currentValue === field.value ? "" : currentValue);
                     setOpen(false);
+                    setSearch("");
                   }}
                 >
                   <Check
