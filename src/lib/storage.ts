@@ -22,13 +22,23 @@ async function getCollection<T>(collectionName: string, schema: z.ZodType<T>): P
     const col = collection(db, collectionName);
     const snapshot = await getDocs(col);
     const items = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
-    return schema.array().parse(items);
+    const result = schema.array().safeParse(items);
+    if (!result.success) {
+        console.error("Zod validation error in getCollection:", result.error.errors);
+        return [];
+    }
+    return result.data;
 }
 
 async function getCollectionWithQuery<T>(q: Query, schema: z.ZodType<T>): Promise<T[]> {
     const snapshot = await getDocs(q);
     const items = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
-    return schema.array().parse(items);
+    const result = schema.array().safeParse(items);
+    if (!result.success) {
+        console.error("Zod validation error in getCollectionWithQuery:", result.error.errors);
+        return [];
+    }
+    return result.data;
 }
 
 
@@ -209,9 +219,12 @@ export const getInventoryState = async (): Promise<InventoryState> => {
     const docRef = doc(db, 'state', 'inventory');
     const docSnap = await getDoc(docRef);
     if (docSnap.exists()) {
-        return inventoryStateSchema.parse(docSnap.data());
+        const parseResult = inventoryStateSchema.safeParse(docSnap.data());
+        if (parseResult.success) {
+            return parseResult.data;
+        }
     }
-    // Return a default state if it doesn't exist
+    // Return a default state if it doesn't exist or fails parsing
     return { totalStockCans: 0, damagedCans: 0, dispensers: 0, stands: 0 };
 };
 
@@ -254,3 +267,23 @@ export async function calculateCansWithCustomers(): Promise<number> {
         return 0;
     }
 }
+
+// --- Data Management Functions ---
+export const clearAllData = async (): Promise<void> => {
+    const collectionsToDelete = ['customers', 'reports', 'transactions', 'areas', 'itemPurchases', 'refillHistory'];
+    const batch = writeBatch(db);
+
+    for (const collectionName of collectionsToDelete) {
+        const q = query(collection(db, collectionName));
+        const snapshot = await getDocs(q);
+        snapshot.forEach(doc => {
+            batch.delete(doc.ref);
+        });
+    }
+
+    // Reset inventory state
+    const inventoryRef = doc(db, 'state', 'inventory');
+    batch.set(inventoryRef, { totalStockCans: 0, damagedCans: 0, dispensers: 0, stands: 0 });
+
+    await batch.commit();
+};
