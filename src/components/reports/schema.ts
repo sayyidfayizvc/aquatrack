@@ -1,10 +1,29 @@
 
 import { z } from "zod"
+import { format } from "date-fns";
 
-// We no longer use a preprocessor for dates in reports, as we store them as strings.
+const reportDatePreprocessor = (arg: any) => {
+    if (typeof arg === 'string') {
+        // It might be a full ISO string from older versions or already yyyy-MM-dd.
+        // Let's ensure it's just the date part.
+        return arg.substring(0, 10);
+    }
+    if (arg && typeof arg.toDate === 'function') {
+        // Firestore Timestamp object
+        return format(arg.toDate(), "yyyy-MM-dd");
+    }
+    if (arg instanceof Date) {
+        // Javascript Date object
+        return format(arg, "yyyy-MM-dd");
+    }
+    // Return as is for zod to handle other types of errors
+    return arg;
+};
+
+// We use a preprocessor to handle both new string dates and old Firestore timestamp dates.
 export const reportSchema = z.object({
   id: z.string(),
-  date: z.string(),
+  date: z.preprocess(reportDatePreprocessor, z.string()),
   salesmanName: z.string(),
   cashSaleCans: z.number(),
   loadedCans: z.number(),
