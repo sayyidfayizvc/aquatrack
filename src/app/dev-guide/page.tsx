@@ -97,17 +97,17 @@ export default function DevGuidePage() {
                     <CardHeader>
                         <CardTitle>Required Data Structure for Balance Updates</CardTitle>
                         <CardDescription>
-                            For balances to update automatically, your other application must save Daily Report documents with the correct data structure. If the `creditPayments` array is missing, this app cannot process those payments.
+                            For balances to update automatically, your other application must save Daily Report documents with the correct data structure. If a field like `creditPayments` is missing or `null`, this app cannot process those payments.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <p className="mb-4">
-                            Below is an example of the minimal JSON structure a document in the `reports` collection must have.
+                            Below is an example of the complete JSON structure a document in the `reports` collection must have.
                         </p>
                         <pre className="p-4 bg-secondary rounded-md text-xs overflow-x-auto">
                             <code>
 {`{
-  "date": "2024-07-28", // Format: yyyy-MM-dd
+  "date": "2024-07-28",
   "salesmanName": "Salesman from Other App",
   "loadedCans": 100,
   "emptyCansReturned": 90,
@@ -116,6 +116,11 @@ export default function DevGuidePage() {
   "dieselExpense": 500,
   "commissionPaid": 300,
   "balanceCashReturned": 1200,
+
+  // --- ARRAYS ---
+  // If no sales/payments of a type, provide an empty array: []
+  // Do NOT omit the key or set it to null.
+
   "creditSales": [
     { "customerId": "some_customer_id_1", "cans": 2 }
   ],
@@ -124,6 +129,12 @@ export default function DevGuidePage() {
   ],
   "creditPayments": [
     { "customerId": "some_customer_id_3", "amount": 500 }
+  ],
+  "newConnections": [
+    { "customerId": "new_customer_id_4", "amount": 2000 }
+  ],
+  "disconnections": [
+    { "customerId": "leaving_customer_id_5", "cansReturned": 3, "depositReturned": 1800 }
   ]
 }`}
                             </code>
@@ -135,6 +146,7 @@ export default function DevGuidePage() {
                             <li>Increase the `creditBalance` for customers in `creditSales`.</li>
                             <li>Increase the `gpayBalance` for customers in `gpaySales`.</li>
                             <li><strong>Decrease</strong> the `creditBalance` for customers in `creditPayments`.</li>
+                            <li>Generate separate transaction records in the `transactions` collection for all sales, payments, and expenses for accurate financial accounting.</li>
                         </ul>
                          <p className="mt-3 text-xs text-muted-foreground">
                            By creating documents with this exact structure, you trigger the balance update logic and keep both apps perfectly in sync.
