@@ -130,10 +130,8 @@ const CustomerSelector = ({
             <PopoverContent className="w-full p-0">
               <Command
                 filter={(value, search) => {
-                  const customer = customers.find((c) => c.id.toLowerCase() === value.toLowerCase());
-                  if (customer && customer.name.toLowerCase().includes(search.toLowerCase())) {
-                    return 1;
-                  }
+                  const customerName = customers.find((c) => c.id.toLowerCase() === value.toLowerCase())?.name || '';
+                  if (customerName.toLowerCase().includes(search.toLowerCase())) return 1;
                   return 0;
                 }}
               >
@@ -220,9 +218,6 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
 
   const defaultValues = useMemo(() => (isEditMode && initialData ? {
     ...initialData,
-    creditPayments: initialData.creditPayments || [],
-    newConnections: initialData.newConnections || [],
-    disconnections: initialData.disconnections || [],
     date: new Date(initialData.date + 'T00:00:00'),
   } : {
       date: new Date(),
@@ -246,27 +241,34 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     defaultValues,
   });
   
-  const watchedFields = form.watch([
-    "cashSaleCans",
-    "foodExpense",
-    "dieselExpense",
-    "commissionPaid",
-    "creditPayments",
-    "newConnections",
-    "disconnections"
-  ]);
+  const cashSaleCans = form.watch("cashSaleCans");
+  const gpaySales = form.watch("gpaySales");
+  const foodExpense = form.watch("foodExpense");
+  const dieselExpense = form.watch("dieselExpense");
+  const commissionPaid = form.watch("commissionPaid");
+  const creditPayments = form.watch("creditPayments");
+  const newConnections = form.watch("newConnections");
+  const disconnections = form.watch("disconnections");
 
   useEffect(() => {
     if (isBalanceManuallySet || form.formState.isSubmitting) return;
+    
+    const customerPriceMap = new Map(customers.map(c => [c.id, c.pricePerCan]));
 
-    const watchedFieldValues = form.getValues();
-    const cashFromSales = (watchedFieldValues.cashSaleCans || 0) * avgPrice;
-    const cashFromPaymentsValue = (watchedFieldValues.creditPayments || []).reduce((sum: number, p: any) => sum + (p.amount || 0), 0);
-    const cashFromNewConnections = (watchedFieldValues.newConnections || []).reduce((sum: number, p: any) => sum + (p.amount || 0), 0);
-    const totalCashIn = cashFromSales + cashFromPaymentsValue + cashFromNewConnections;
+    const cashFromSales = (cashSaleCans || 0) * avgPrice;
+    
+    const gpayRevenue = (gpaySales || []).reduce((sum, sale) => {
+        const price = customerPriceMap.get(sale.customerId) || avgPrice;
+        return sum + ((sale.cans || 0) * price);
+    }, 0);
 
-    const cashForDisconnections = (watchedFieldValues.disconnections || []).reduce((sum: number, d: any) => sum + (d.depositReturned || 0), 0);
-    const totalExpenses = (watchedFieldValues.foodExpense || 0) + (watchedFieldValues.dieselExpense || 0) + (watchedFieldValues.commissionPaid || 0) + cashForDisconnections;
+    const cashFromPaymentsValue = (creditPayments || []).reduce((sum, p) => sum + (p.amount || 0), 0);
+    const cashFromNewConnections = (newConnections || []).reduce((sum, p) => sum + (p.amount || 0), 0);
+    
+    const totalCashIn = cashFromSales + gpayRevenue + cashFromPaymentsValue + cashFromNewConnections;
+
+    const cashForDisconnections = (disconnections || []).reduce((sum, d) => sum + (d.depositReturned || 0), 0);
+    const totalExpenses = (foodExpense || 0) + (dieselExpense || 0) + (commissionPaid || 0) + cashForDisconnections;
 
     const calculatedBalance = totalCashIn - totalExpenses;
     const newBalance = parseFloat(calculatedBalance.toFixed(2));
@@ -278,8 +280,9 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
         }
     }
   }, [
-      watchedFields,
+      cashSaleCans, gpaySales, foodExpense, dieselExpense, commissionPaid, creditPayments, newConnections, disconnections,
       avgPrice, 
+      customers,
       form, 
       isBalanceManuallySet
   ]);
@@ -289,9 +292,6 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     if (initialData) {
         form.reset({
             ...initialData,
-            creditPayments: initialData.creditPayments || [],
-            newConnections: initialData.newConnections || [],
-            disconnections: initialData.disconnections || [],
             date: new Date(initialData.date + 'T00:00:00'),
         });
         setIsBalanceManuallySet(true);
