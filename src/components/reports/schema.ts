@@ -20,6 +20,9 @@ const reportDatePreprocessor = (arg: any) => {
     return arg;
 };
 
+// This preprocessor handles cases where a field that should be an array is null or undefined.
+const emptyArrayPreprocessor = (val: unknown) => val ?? [];
+
 // This schema is designed for READING data and is very lenient.
 // It uses .catch() and .default() to handle malformed or missing data from any source,
 // preventing the app from crashing.
@@ -37,36 +40,36 @@ export const reportSchema = z.object({
   dieselExpense: z.coerce.number().optional().default(0),
   commissionPaid: z.coerce.number().optional().default(0),
 
-  creditSales: z.array(z.object({
+  creditSales: z.preprocess(emptyArrayPreprocessor, z.array(z.object({
       customerId: z.string(),
       cans: z.coerce.number().catch(0),
-  })).optional().default([]),
+  }))),
 
-  gpaySales: z.array(z.object({
+  gpaySales: z.preprocess(emptyArrayPreprocessor, z.array(z.object({
       customerId: z.string(),
       cans: z.coerce.number().catch(0),
-  })).optional().default([]),
+  }))),
 
-  creditPayments: z.array(z.object({
+  creditPayments: z.preprocess(emptyArrayPreprocessor, z.array(z.object({
       customerId: z.string(),
       amount: z.coerce.number().catch(0),
-  })).optional().default([]),
+  }))),
 
-  newConnections: z.array(z.object({
+  newConnections: z.preprocess(emptyArrayPreprocessor, z.array(z.object({
       customerId: z.string(),
       amount: z.coerce.number().catch(0),
-  })).optional().default([]),
+  }))),
 
-  creditReturns: z.array(z.object({
+  creditReturns: z.preprocess(emptyArrayPreprocessor, z.array(z.object({
       customerId: z.string(),
       cans: z.coerce.number().catch(0),
-  })).optional().default([]),
+  }))),
   
-  disconnections: z.array(z.object({
+  disconnections: z.preprocess(emptyArrayPreprocessor, z.array(z.object({
       customerId: z.string().optional(),
       cansReturned: z.coerce.number().catch(0),
       depositReturned: z.coerce.number().catch(0),
-  })).optional().default([]),
+  }))),
 });
 
 
