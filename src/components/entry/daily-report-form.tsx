@@ -212,59 +212,67 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
 
   const CustomerCombobox = ({ field, form, fieldName }: { field: any; form: any; fieldName: string }) => {
     const [open, setOpen] = useState(false);
+    
     const selectedCustomerName = customers.find(c => c.id === field.value)?.name;
 
     return (
-        <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>
-                <FormControl>
-                    <Button
-                        variant="outline"
-                        role="combobox"
-                        aria-expanded={open}
-                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                    >
-                        {field.value && selectedCustomerName ? selectedCustomerName : "Select a customer"}
-                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                </FormControl>
-            </PopoverTrigger>
-            <PopoverContent className="w-[300px] p-0">
-                <Command>
-                    <CommandInput placeholder="Search customer..." />
-                    <CommandList>
-                        <CommandEmpty>No customer found.</CommandEmpty>
-                        <CommandGroup>
-                            <CommandItem
-                                onSelect={() => {
-                                    setNewCustomerTargetField(fieldName);
-                                    setIsAddCustomerDialogOpen(true);
-                                    setOpen(false);
-                                }}
-                            >
-                                <PlusCircle className="mr-2 h-4 w-4" />
-                                <span className="font-medium text-primary">Add New Customer</span>
-                            </CommandItem>
-                        </CommandGroup>
-                        <CommandSeparator />
-                        <CommandGroup heading="Customers">
-                            {customers.map((c) => (
-                                <CommandItem
-                                    key={c.id}
-                                    onSelect={() => {
-                                        form.setValue(fieldName, c.id);
-                                        setOpen(false);
-                                    }}
-                                >
-                                    <Check className={cn("mr-2 h-4 w-4", c.id === field.value ? "opacity-100" : "opacity-0")} />
-                                    {c.name}
-                                </CommandItem>
-                            ))}
-                        </CommandGroup>
-                    </CommandList>
-                </Command>
-            </PopoverContent>
-        </Popover>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <FormControl>
+            <Button
+              variant="outline"
+              role="combobox"
+              aria-expanded={open}
+              className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+            >
+              {selectedCustomerName || "Select a customer"}
+              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+            </Button>
+          </FormControl>
+        </PopoverTrigger>
+        <PopoverContent className="w-[300px] p-0">
+          <Command>
+            <CommandInput placeholder="Search customer..." />
+            <CommandList>
+              <CommandEmpty>No customer found.</CommandEmpty>
+              <CommandGroup>
+                <CommandItem
+                  value="___add-new-customer___"
+                  onSelect={() => {
+                    setNewCustomerTargetField(fieldName);
+                    setIsAddCustomerDialogOpen(true);
+                    setOpen(false);
+                  }}
+                >
+                  <PlusCircle className="mr-2 h-4 w-4 text-primary" />
+                  <span className="font-medium text-primary">Add New Customer</span>
+                </CommandItem>
+              </CommandGroup>
+              <CommandSeparator />
+              <CommandGroup heading="Customers">
+                {customers.map((customer) => (
+                  <CommandItem
+                    key={customer.id}
+                    value={customer.id}
+                    onSelect={(currentValue) => {
+                      form.setValue(fieldName, currentValue === field.value ? "" : currentValue);
+                      setOpen(false);
+                    }}
+                  >
+                    <Check
+                      className={cn(
+                        "mr-2 h-4 w-4",
+                        field.value === customer.id ? "opacity-100" : "opacity-0"
+                      )}
+                    />
+                    {customer.name}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
     );
 };
 
@@ -602,3 +610,5 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     </>
   );
 }
+
+    
