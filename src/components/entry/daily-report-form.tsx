@@ -39,7 +39,7 @@ import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { type Report } from "@/components/reports/schema";
 import { type Customer } from "@/components/customers/schema";
-import { getCustomers, saveCustomer } from "@/lib/storage";
+import { getCustomers, saveCustomer, saveReport } from "@/lib/storage";
 import { CustomerForm } from "@/components/customers/customer-form";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
@@ -80,6 +80,103 @@ type DailyReportFormProps = {
     onSuccess?: () => void;
 }
 
+type ArrayName = 'creditSales' | 'gpaySales' | 'creditPayments' | 'newConnections';
+
+const CustomerSelector = ({
+  form,
+  arrayName,
+  index,
+  customers,
+  onAddNewCustomer,
+}: {
+  form: any; // F
+  arrayName: ArrayName;
+  index: number;
+  customers: Customer[];
+  onAddNewCustomer: () => void;
+}) => {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <FormField
+      control={form.control}
+      name={`${arrayName}.${index}.customerId`}
+      render={({ field }) => (
+        <FormItem className="flex flex-col">
+          <FormLabel>Customer</FormLabel>
+          <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+              <FormControl>
+                <Button
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={open}
+                  className={cn(
+                    "w-full justify-between",
+                    !field.value && "text-muted-foreground"
+                  )}
+                >
+                  {field.value
+                    ? customers.find((customer) => customer.id === field.value)?.name
+                    : "Select customer..."}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </FormControl>
+            </PopoverTrigger>
+            <PopoverContent className="w-full p-0">
+              <Command
+                filter={(value, search) => {
+                    const customerName = customers.find(c => c.id === value)?.name?.toLowerCase() || value.toLowerCase();
+                    if (customerName.includes(search.toLowerCase())) return 1;
+                    return 0;
+                }}
+              >
+                <CommandInput placeholder="Search customer..." />
+                <CommandList>
+                  <CommandEmpty>
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => {
+                        onAddNewCustomer();
+                        setOpen(false);
+                      }}
+                    >
+                      <PlusCircle className="mr-2 h-4 w-4" /> Add New Customer
+                    </Button>
+                  </CommandEmpty>
+                  <CommandGroup>
+                    {customers.map((customer) => (
+                      <CommandItem
+                        value={customer.id} // Use ID for value to ensure uniqueness
+                        key={customer.id}
+                        onSelect={(currentValue) => {
+                          form.setValue(`${arrayName}.${index}.customerId` as any, currentValue === field.value ? "" : currentValue, { shouldValidate: true });
+                          setOpen(false);
+                        }}
+                      >
+                        <Check
+                          className={cn(
+                            "mr-2 h-4 w-4",
+                            field.value === customer.id ? "opacity-100" : "opacity-0"
+                          )}
+                        />
+                        {customer.name}
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </CommandList>
+              </Command>
+            </PopoverContent>
+          </Popover>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+};
+
+
 export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps) {
   const { toast } = useToast();
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -115,7 +212,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
   }, [customers]);
 
 
-  const defaultValues = isEditMode && initialData ? {
+  const defaultValues = useMemo(() => (isEditMode && initialData ? {
     ...initialData,
     creditPayments: initialData.creditPayments || [],
     newConnections: initialData.newConnections || [],
@@ -134,24 +231,33 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
       dieselExpense: 0,
       commissionPaid: 0,
       balanceCashReturned: 0,
-  }
+  }), [initialData, isEditMode]);
 
   const form = useForm<ReportFormValues>({
     resolver: zodResolver(reportFormSchema),
     defaultValues,
   });
   
-  const formValues = form.watch();
+  const watchedFields = form.watch([
+    "cashSaleCans",
+    "foodExpense",
+    "dieselExpense",
+    "commissionPaid",
+    "creditPayments",
+    "newConnections"
+  ]);
+
+  const watchedFieldValues = form.getValues();
 
   useEffect(() => {
     if (isBalanceManuallySet || form.formState.isSubmitting) return;
 
-    const cashFromSales = (formValues.cashSaleCans || 0) * avgPrice;
-    const cashFromPaymentsValue = (formValues.creditPayments || []).reduce((sum: number, p: any) => sum + (p.amount || 0), 0);
-    const cashFromNewConnections = (formValues.newConnections || []).reduce((sum: number, p: any) => sum + (p.amount || 0), 0);
+    const cashFromSales = (watchedFieldValues.cashSaleCans || 0) * avgPrice;
+    const cashFromPaymentsValue = (watchedFieldValues.creditPayments || []).reduce((sum: number, p: any) => sum + (p.amount || 0), 0);
+    const cashFromNewConnections = (watchedFieldValues.newConnections || []).reduce((sum: number, p: any) => sum + (p.amount || 0), 0);
     const totalCashIn = cashFromSales + cashFromPaymentsValue + cashFromNewConnections;
 
-    const totalExpenses = (formValues.foodExpense || 0) + (formValues.dieselExpense || 0) + (formValues.commissionPaid || 0);
+    const totalExpenses = (watchedFieldValues.foodExpense || 0) + (watchedFieldValues.dieselExpense || 0) + (watchedFieldValues.commissionPaid || 0);
 
     const calculatedBalance = totalCashIn - totalExpenses;
     const newBalance = parseFloat(calculatedBalance.toFixed(2));
@@ -163,12 +269,8 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
         }
     }
   }, [
-      formValues.cashSaleCans, 
-      formValues.foodExpense, 
-      formValues.dieselExpense, 
-      formValues.commissionPaid, 
-      formValues.creditPayments,
-      formValues.newConnections,
+      ...watchedFields,
+      watchedFieldValues, 
       avgPrice, 
       form, 
       isBalanceManuallySet
@@ -221,15 +323,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
         });
         
         if (!isEditMode) {
-            form.reset({
-                ...defaultValues, 
-                date: new Date(),
-                salesmanName: "",
-                creditSales: [],
-                gpaySales: [],
-                creditPayments: [],
-                newConnections: []
-            });
+            form.reset(defaultValues);
             setIsBalanceManuallySet(false);
         }
         
@@ -270,83 +364,11 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     }
   };
 
-
-  const renderCustomerSelector = (arrayName: 'creditSales' | 'gpaySales' | 'creditPayments' | 'newConnections', index: number) => {
-    const [open, setOpen] = useState(false);
-    return (
-     <FormField
-      control={form.control}
-      name={`${arrayName}.${index}.customerId`}
-      render={({ field }) => (
-        <FormItem className="flex flex-col">
-          <FormLabel>Customer</FormLabel>
-          <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>
-              <FormControl>
-                <Button
-                  variant="outline"
-                  role="combobox"
-                  aria-expanded={open}
-                  className={cn(
-                    "w-full justify-between",
-                    !field.value && "text-muted-foreground"
-                  )}
-                >
-                  {field.value
-                    ? customers.find((customer) => customer.id === field.value)?.name
-                    : "Select customer..."}
-                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-              </FormControl>
-            </PopoverTrigger>
-            <PopoverContent className="w-full p-0">
-              <Command>
-                <CommandInput placeholder="Search customer..." />
-                <CommandList>
-                    <CommandEmpty>
-                        <Button
-                            variant="outline"
-                            className="w-full"
-                            onClick={() => {
-                                setNewCustomerArrayTarget({ arrayName, index });
-                                setIsAddCustomerOpen(true);
-                                setOpen(false);
-                            }}
-                        >
-                            <PlusCircle className="mr-2 h-4 w-4" /> Add New Customer
-                        </Button>
-                    </CommandEmpty>
-                    <CommandGroup>
-                    {customers.map((customer) => (
-                        <CommandItem
-                        value={customer.name}
-                        key={customer.id}
-                        onSelect={() => {
-                            form.setValue(`${arrayName}.${index}.customerId` as any, customer.id, { shouldValidate: true });
-                            setOpen(false);
-                        }}
-                        >
-                        <Check
-                            className={cn(
-                            "mr-2 h-4 w-4",
-                            field.value === customer.id ? "opacity-100" : "opacity-0"
-                            )}
-                        />
-                        {customer.name}
-                        </CommandItem>
-                    ))}
-                    </CommandGroup>
-                </CommandList>
-              </Command>
-            </PopoverContent>
-          </Popover>
-          <FormMessage />
-        </FormItem>
-      )}
-    />
-    )
+  const handleAddNewCustomer = (arrayName: string, index: number) => {
+    setNewCustomerArrayTarget({ arrayName, index });
+    setIsAddCustomerOpen(true);
   };
-
+  
   return (
     <>
       <Form {...form}>
@@ -464,7 +486,13 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                 <h3 className="text-lg font-medium">Credit Sales</h3>
                 {creditFields.map((field, index) => (
                   <div key={field.id} className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-x-2 gap-y-4 md:items-end mt-2 p-3 border rounded-md">
-                    {renderCustomerSelector("creditSales", index)}
+                    <CustomerSelector
+                      form={form}
+                      arrayName="creditSales"
+                      index={index}
+                      customers={customers}
+                      onAddNewCustomer={() => handleAddNewCustomer("creditSales", index)}
+                    />
                     <FormField
                       control={form.control}
                       name={`creditSales.${index}.cans`}
@@ -498,7 +526,13 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                 <h3 className="text-lg font-medium">GPay Sales</h3>
                 {gpayFields.map((field, index) => (
                    <div key={field.id} className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-x-2 gap-y-4 md:items-end mt-2 p-3 border rounded-md">
-                    {renderCustomerSelector("gpaySales", index)}
+                    <CustomerSelector
+                      form={form}
+                      arrayName="gpaySales"
+                      index={index}
+                      customers={customers}
+                      onAddNewCustomer={() => handleAddNewCustomer("gpaySales", index)}
+                    />
                     <FormField
                       control={form.control}
                       name={`gpaySales.${index}.cans`}
@@ -532,7 +566,13 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                 <h3 className="text-lg font-medium">Credit Payments Received</h3>
                 {creditPaymentFields.map((field, index) => (
                   <div key={field.id} className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-x-2 gap-y-4 md:items-end mt-2 p-3 border rounded-md">
-                    {renderCustomerSelector("creditPayments", index)}
+                    <CustomerSelector
+                      form={form}
+                      arrayName="creditPayments"
+                      index={index}
+                      customers={customers}
+                      onAddNewCustomer={() => handleAddNewCustomer("creditPayments", index)}
+                    />
                     <FormField
                       control={form.control}
                       name={`creditPayments.${index}.amount`}
@@ -566,7 +606,13 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                 <h3 className="text-lg font-medium">New Connections</h3>
                 {newConnectionFields.map((field, index) => (
                    <div key={field.id} className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto] gap-x-2 gap-y-4 md:items-end mt-2 p-3 border rounded-md">
-                    {renderCustomerSelector("newConnections", index)}
+                    <CustomerSelector
+                      form={form}
+                      arrayName="newConnections"
+                      index={index}
+                      customers={customers}
+                      onAddNewCustomer={() => handleAddNewCustomer("newConnections", index)}
+                    />
                     <FormField
                       control={form.control}
                       name={`newConnections.${index}.amount`}
@@ -655,7 +701,8 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                           placeholder="e.g., 1200"
                           {...field}
                           onChange={(e) => {
-                            field.onChange(e.target.value === '' ? '' : parseFloat(e.target.value));
+                            const value = e.target.value;
+                            field.onChange(value === '' ? '' : parseFloat(value));
                             setIsBalanceManuallySet(true);
                           }}
                         />
@@ -689,5 +736,3 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     </>
   );
 }
-
-    
