@@ -212,11 +212,6 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
 
   const CustomerCombobox = ({ field, form, fieldName }: { field: any, form: any, fieldName: string }) => {
     const [open, setOpen] = useState(false);
-    const [search, setSearch] = useState("");
-
-    const filteredCustomers = search
-        ? customers.filter(c => c.name.toLowerCase().includes(search.toLowerCase()))
-        : customers;
     
     return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -241,35 +236,41 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
         </FormControl>
       </PopoverTrigger>
       <PopoverContent className="w-[300px] p-0">
-        <Command shouldFilter={false}>
-          <CommandInput 
-            placeholder="Search customer..." 
-            value={search}
-            onValueChange={setSearch}
-          />
+        <Command
+            filter={(value, search) => {
+                const customer = customers.find(c => c.id === value);
+                if (customer) {
+                    return customer.name.toLowerCase().includes(search.toLowerCase()) ? 1 : 0;
+                }
+                // Always show 'Add New Customer'
+                if (value === 'add-new-customer') return 1;
+                return 0;
+            }}
+        >
+          <CommandInput placeholder="Search customer..." />
           <CommandList>
             <CommandEmpty>No customer found.</CommandEmpty>
             <CommandGroup>
-              <CommandItem
-                value="add-new-customer"
-                onSelect={() => {
-                  setNewCustomerTargetField(fieldName);
-                  setIsAddCustomerDialogOpen(true);
-                  setOpen(false);
-                  setSearch("");
-                }}
-              >
-                <PlusCircle className="mr-2 h-4 w-4" />
-                <span className="font-medium text-primary">Add New Customer</span>
-              </CommandItem>
-              {filteredCustomers.map((c) => (
+                <CommandItem
+                    value="add-new-customer"
+                    onSelect={() => {
+                        setNewCustomerTargetField(fieldName);
+                        setIsAddCustomerDialogOpen(true);
+                        setOpen(false);
+                    }}
+                    >
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    <span className="font-medium text-primary">Add New Customer</span>
+                </CommandItem>
+            </CommandGroup>
+            <CommandGroup>
+              {customers.map((c) => (
                 <CommandItem
                   value={c.id}
                   key={c.id}
                   onSelect={(currentValue) => {
-                    form.setValue(fieldName, currentValue === field.value ? "" : currentValue);
+                    form.setValue(fieldName, currentValue);
                     setOpen(false);
-                    setSearch("");
                   }}
                 >
                   <Check
@@ -280,7 +281,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                         : "opacity-0"
                     )}
                   />
-                  {c.name} - ₹{c.pricePerCan}
+                  {c.name}
                 </CommandItem>
               ))}
             </CommandGroup>
