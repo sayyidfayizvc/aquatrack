@@ -9,7 +9,6 @@ import {
   CalendarIcon,
   PlusCircle,
   Trash2,
-  Search,
   Check,
   ChevronsUpDown
 } from "lucide-react";
@@ -124,13 +123,7 @@ const CustomerSelector = ({
               </FormControl>
             </PopoverTrigger>
             <PopoverContent className="w-full p-0">
-              <Command
-                filter={(value, search) => {
-                    const customerName = customers.find(c => c.id === value)?.name?.toLowerCase() || value.toLowerCase();
-                    if (customerName.includes(search.toLowerCase())) return 1;
-                    return 0;
-                }}
-              >
+              <Command>
                 <CommandInput placeholder="Search customer..." />
                 <CommandList>
                   <CommandEmpty>
@@ -148,8 +141,9 @@ const CustomerSelector = ({
                   <CommandGroup>
                     {customers.map((customer) => (
                       <CommandItem
-                        value={customer.id} // Use ID for value to ensure uniqueness
+                        value={customer.id}
                         key={customer.id}
+                        keywords={[customer.name]}
                         onSelect={(currentValue) => {
                           form.setValue(`${arrayName}.${index}.customerId` as any, currentValue === field.value ? "" : currentValue, { shouldValidate: true });
                           setOpen(false);
