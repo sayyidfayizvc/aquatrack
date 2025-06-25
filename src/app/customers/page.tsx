@@ -7,6 +7,7 @@ import { PlusCircle, Download } from "lucide-react"
 import { getColumns } from "@/components/customers/columns"
 import { DataTable } from "@/components/customers/data-table"
 import { type Customer } from "@/components/customers/schema"
+import { type Transaction } from "@/components/financials/schema"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import {
@@ -21,7 +22,8 @@ import {
 } from "@/components/ui/alert-dialog"
 import { useToast } from "@/hooks/use-toast"
 import { CustomerForm } from "@/components/customers/customer-form"
-import { getCustomers, saveCustomer, deleteCustomer } from "@/lib/storage"
+import { TransactionForm } from "@/components/financials/transaction-form"
+import { getCustomers, saveCustomer, deleteCustomer, saveTransaction } from "@/lib/storage"
 import { Loader } from "@/components/ui/loader"
 
 export default function CustomersPage() {
@@ -31,6 +33,8 @@ export default function CustomersPage() {
     const [editingCustomer, setEditingCustomer] = useState<Customer | undefined>();
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
     const [customerToDelete, setCustomerToDelete] = useState<Customer | undefined>();
+    const [isAddCreditDialogOpen, setIsAddCreditDialogOpen] = useState(false);
+    const [customerToAddCredit, setCustomerToAddCredit] = useState<Customer | undefined>();
     const { toast } = useToast();
 
     const refreshCustomers = useCallback(async () => {
@@ -133,6 +137,35 @@ export default function CustomersPage() {
         }
     };
 
+    const handleOpenAddCreditForm = (customer: Customer) => {
+        setCustomerToAddCredit(customer);
+        setIsAddCreditDialogOpen(true);
+    };
+
+    const handleCloseAddCreditForm = () => {
+        setCustomerToAddCredit(undefined);
+        setIsAddCreditDialogOpen(false);
+    };
+    
+    const handleSaveManualCredit = async (transaction: Transaction) => {
+        try {
+            await saveTransaction(transaction);
+            await refreshCustomers();
+            toast({
+                title: "Credit Added",
+                description: `Manual credit was successfully added for ${customerToAddCredit?.name}.`
+            });
+        } catch (error) {
+            toast({
+                title: "Failed to Add Credit",
+                description: "Could not save the manual credit transaction.",
+                variant: "destructive"
+            });
+        } finally {
+            handleCloseAddCreditForm();
+        }
+    };
+
     const handleExport = () => {
         if (allCustomers.length === 0) {
             toast({
@@ -178,8 +211,19 @@ export default function CustomersPage() {
     const columns = useMemo(() => getColumns({
         onEdit: handleOpenForm,
         onDelete: handleDelete,
-        onToggleStatus: handleToggleStatus
+        onToggleStatus: handleToggleStatus,
+        onAddCredit: handleOpenAddCreditForm,
     }), []);
+
+    const prefillCreditData = useMemo(() => {
+        if (!customerToAddCredit) return undefined;
+        return {
+            customerId: customerToAddCredit.id,
+            type: 'expense' as const,
+            category: 'Manual Credit' as const,
+            description: `Manual credit for ${customerToAddCredit.name}`
+        };
+    }, [customerToAddCredit]);
 
     return (
         <div className="p-4 md:p-8">
@@ -219,6 +263,22 @@ export default function CustomersPage() {
                         initialData={editingCustomer}
                         onSave={handleSaveCustomer}
                         onCancel={handleCloseForm}
+                    />
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={isAddCreditDialogOpen} onOpenChange={setIsAddCreditDialogOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Add Manual Credit</DialogTitle>
+                        <DialogDescription>
+                            Add a manual credit amount to {customerToAddCredit?.name}'s balance. This will increase their total due.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <TransactionForm 
+                        prefill={prefillCreditData}
+                        onSave={handleSaveManualCredit}
+                        onCancel={handleCloseAddCreditForm}
                     />
                 </DialogContent>
             </Dialog>

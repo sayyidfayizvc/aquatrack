@@ -1,3 +1,4 @@
+
 "use client"
 
 import { ColumnDef } from "@tanstack/react-table"
@@ -12,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
-import { MoreHorizontal, Power, PowerOff, Pencil, Trash2 } from "lucide-react"
+import { MoreHorizontal, Power, PowerOff, Pencil, Trash2, PlusCircle } from "lucide-react"
 
 import { Customer } from "./schema"
 
@@ -20,9 +21,10 @@ type GetColumnsProps = {
   onEdit: (customer: Customer) => void;
   onDelete: (customer: Customer) => void;
   onToggleStatus: (customer: Customer) => void;
+  onAddCredit: (customer: Customer) => void;
 };
 
-export const getColumns = ({ onEdit, onDelete, onToggleStatus }: GetColumnsProps): ColumnDef<Customer>[] => [
+export const getColumns = ({ onEdit, onDelete, onToggleStatus, onAddCredit }: GetColumnsProps): ColumnDef<Customer>[] => [
   {
     id: "select",
     header: ({ table }) => (
@@ -110,6 +112,10 @@ export const getColumns = ({ onEdit, onDelete, onToggleStatus }: GetColumnsProps
              <DropdownMenuItem onClick={() => onToggleStatus(customer)}>
                 {customer.active ? <PowerOff className="mr-2 h-4 w-4" /> : <Power className="mr-2 h-4 w-4" />}
                 {customer.active ? "Set as Inactive" : "Set as Active"}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => onAddCredit(customer)}>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Add Manual Credit
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem className="text-destructive" onClick={() => onDelete(customer)}>

@@ -293,22 +293,36 @@ export const saveTransaction = async (transaction: Transaction): Promise<Transac
         }
     }
     
-    if (oldTransaction && oldTransaction.customerId && (oldTransaction.category === 'Credit Payment' || oldTransaction.category === 'GPay Payment')) {
-        const creditChange = oldTransaction.category === 'Credit Payment' ? oldTransaction.amount : 0;
-        const gpayChange = oldTransaction.category === 'GPay Payment' ? oldTransaction.amount : 0;
-        batch.update(doc(db, 'customers', oldTransaction.customerId), {
-            creditBalance: increment(creditChange),
-            gpayBalance: increment(gpayChange)
-        });
+    // Revert old transaction if editing
+    if (oldTransaction && oldTransaction.customerId) {
+        let creditChange = 0;
+        let gpayChange = 0;
+        if (oldTransaction.category === 'Credit Payment') creditChange = oldTransaction.amount;
+        if (oldTransaction.category === 'GPay Payment') gpayChange = oldTransaction.amount;
+        if (oldTransaction.category === 'Manual Credit') creditChange = -oldTransaction.amount;
+
+        if(creditChange !== 0 || gpayChange !== 0) {
+            batch.update(doc(db, 'customers', oldTransaction.customerId), {
+                creditBalance: increment(creditChange),
+                gpayBalance: increment(gpayChange)
+            });
+        }
     }
 
-    if (transaction.customerId && (transaction.category === 'Credit Payment' || transaction.category === 'GPay Payment')) {
-        const creditChange = transaction.category === 'Credit Payment' ? -transaction.amount : 0;
-        const gpayChange = transaction.category === 'GPay Payment' ? -transaction.amount : 0;
-        batch.update(doc(db, 'customers', transaction.customerId), {
-            creditBalance: increment(creditChange),
-            gpayBalance: increment(gpayChange)
-        });
+    // Apply new transaction
+    if (transaction.customerId) {
+        let creditChange = 0;
+        let gpayChange = 0;
+        if (transaction.category === 'Credit Payment') creditChange = -transaction.amount;
+        if (transaction.category === 'GPay Payment') gpayChange = -transaction.amount;
+        if (transaction.category === 'Manual Credit') creditChange = transaction.amount;
+
+        if(creditChange !== 0 || gpayChange !== 0) {
+            batch.update(doc(db, 'customers', transaction.customerId), {
+                creditBalance: increment(creditChange),
+                gpayBalance: increment(gpayChange)
+            });
+        }
     }
     
     const { id, ...data } = transaction;
@@ -342,14 +356,20 @@ export const deleteTransaction = async (id: string): Promise<void> => {
     
     const batch = writeBatch(db);
 
-    if (transaction.customerId && (transaction.category === 'Credit Payment' || transaction.category === 'GPay Payment')) {
-        const creditChange = transaction.category === 'Credit Payment' ? transaction.amount : 0;
-        const gpayChange = transaction.category === 'GPay Payment' ? transaction.amount : 0;
-        batch.update(doc(db, 'customers', transaction.customerId), {
-            creditBalance: increment(creditChange),
-            gpayBalance: increment(gpayChange)
-        });
-    }
+    if (transaction.customerId) {
+        let creditChange = 0;
+        let gpayChange = 0;
+        if (transaction.category === 'Credit Payment') creditChange = transaction.amount;
+        if (transaction.category === 'GPay Payment') gpayChange = transaction.amount;
+        if (transaction.category === 'Manual Credit') creditChange = -transaction.amount;
+
+       if(creditChange !== 0 || gpayChange !== 0) {
+           batch.update(doc(db, 'customers', transaction.customerId), {
+               creditBalance: increment(creditChange),
+               gpayBalance: increment(gpayChange)
+           });
+       }
+   }
 
     batch.delete(transactionRef);
     await batch.commit();

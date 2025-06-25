@@ -104,6 +104,8 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
     useEffect(() => {
         if ((watchedCategory === 'Credit Payment' || watchedCategory === 'GPay Payment') && !isEditMode) {
             form.setValue('type', 'income');
+        } else if (watchedCategory === 'Manual Credit' && !isEditMode) {
+            form.setValue('type', 'expense');
         }
     }, [watchedCategory, form, isEditMode]);
 
@@ -112,10 +114,12 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
             id: initialData?.id || `TXN_NEW_${Date.now()}`,
             reportId: initialData?.reportId,
             ...values,
-            customerId: (values.category === 'Credit Payment' || values.category === 'GPay Payment') ? values.customerId : undefined,
+            customerId: (values.category === 'Credit Payment' || values.category === 'GPay Payment' || values.category === 'Manual Credit') ? values.customerId : undefined,
         };
         onSave(transactionData);
     };
+
+    const categoriesThatNeedCustomer = ['Credit Payment', 'GPay Payment', 'Manual Credit'];
 
     return (
         <Form {...form}>
@@ -170,7 +174,7 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
                                     onValueChange={field.onChange}
                                     value={field.value}
                                     className="flex space-x-4"
-                                    disabled={watchedCategory === 'Credit Payment' || watchedCategory === 'GPay Payment'}
+                                    disabled={categoriesThatNeedCustomer.includes(watchedCategory)}
                                 >
                                     <FormItem className="flex items-center space-x-2 space-y-0">
                                         <FormControl><RadioGroupItem value="income" /></FormControl>
@@ -205,7 +209,7 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
                     )}
                 />
 
-                {(watchedCategory === 'Credit Payment' || watchedCategory === 'GPay Payment') && (
+                {categoriesThatNeedCustomer.includes(watchedCategory) && (
                      <FormField
                         control={form.control}
                         name="customerId"

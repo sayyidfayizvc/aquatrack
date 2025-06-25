@@ -29,6 +29,7 @@ export const transactionCategories = [
   'Commission',
   'Credit Payment',
   'GPay Payment',
+  'Manual Credit',
   'Other Loan Payment', 
   'Other'
 ] as const;
@@ -38,10 +39,10 @@ export const transactionCategoryEnum = z.enum(transactionCategories);
 export const transactionSchema = z.object({
   id: z.string(),
   date: z.preprocess(firestoreDatePreprocessor, z.date()).catch(new Date()),
-  description: z.string().catch("Unknown Transaction"),
+  description: z.string().min(1, 'Description is required').catch("Unknown Transaction"),
   type: z.enum(['income', 'expense']).catch('expense'),
   category: transactionCategoryEnum.catch('Other'),
-  amount: z.coerce.number().catch(0),
+  amount: z.coerce.number().positive("Amount must be positive").catch(0),
   customerId: z.string().optional().nullable(),
   reportId: z.string().optional().nullable(),
 });
