@@ -11,6 +11,8 @@ export const customerSchema = z.object({
   address: z.string().optional().nullable(),
   pricePerCan: z.coerce.number().positive("Price must be positive").catch(70),
   active: z.coerce.boolean().catch(true),
+  creditBalance: z.coerce.number().catch(0),
+  gpayBalance: z.coerce.number().catch(0),
 })
 
 export type Customer = z.infer<typeof customerSchema>

@@ -7,7 +7,6 @@ import { OverviewChart } from "@/components/dashboard/overview-chart";
 import { RecentReports } from "@/components/dashboard/recent-reports";
 import { getCustomers, getReports, getTransactions } from "@/lib/storage";
 import { format, subMonths, getMonth } from "date-fns";
-import { calculateAllCustomerBalances } from "@/lib/balance";
 
 const formatCurrency = (amount: number) => new Intl.NumberFormat("en-IN", {
     style: "currency",
@@ -57,11 +56,9 @@ export default async function DashboardPage() {
         }
     });
 
-    // --- Dues Calculation ---
-    const allBalances = calculateAllCustomerBalances(customers, reports, transactions);
-
-    const totalCreditDue = allBalances.reduce((sum, b) => sum + b.creditBalance, 0);
-    const totalGpayDue = allBalances.reduce((sum, b) => sum + b.gpayBalance, 0);
+    // --- Dues Calculation (now simplified) ---
+    const totalCreditDue = customers.reduce((sum, c) => sum + (c.creditBalance || 0), 0);
+    const totalGpayDue = customers.reduce((sum, c) => sum + (c.gpayBalance || 0), 0);
 
 
     // --- Recent Reports Calculation ---

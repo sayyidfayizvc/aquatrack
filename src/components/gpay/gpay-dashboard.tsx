@@ -3,9 +3,8 @@
 
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { type Customer } from "@/components/customers/schema";
-import { type Report } from "@/components/reports/schema";
 import { type Transaction } from "@/components/financials/schema";
-import { getCustomers, getReports, getTransactions, saveTransaction } from "@/lib/storage";
+import { getCustomers, saveTransaction } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
 import { Loader } from "@/components/ui/loader";
 import { DataTable } from "./data-table";
@@ -14,15 +13,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { TransactionForm } from "@/components/financials/transaction-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CreditCard, Users, TrendingUp } from "lucide-react";
-import { calculateAllCustomerBalances } from "@/lib/balance";
 
 const formatCurrency = (amount: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(amount);
 
 
 export function GpayDashboard() {
     const [customers, setCustomers] = useState<Customer[]>([]);
-    const [reports, setReports] = useState<Report[]>([]);
-    const [transactions, setTransactions] = useState<Transaction[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const { toast } = useToast();
 
@@ -32,14 +28,8 @@ export function GpayDashboard() {
     const refreshData = useCallback(async () => {
         setIsLoading(true);
         try {
-            const [customersData, reportsData, transactionsData] = await Promise.all([
-                getCustomers(),
-                getReports(),
-                getTransactions(),
-            ]);
+            const customersData = await getCustomers();
             setCustomers(customersData);
-            setReports(reportsData);
-            setTransactions(transactionsData);
         } catch (error) {
             toast({
                 title: "Error fetching data",
@@ -56,16 +46,13 @@ export function GpayDashboard() {
     }, [refreshData]);
 
     const gpayData = useMemo((): GpayData[] => {
-        const allBalances = calculateAllCustomerBalances(customers, reports, transactions);
-
-        return allBalances
+        return customers
+            .filter(customer => (customer.gpayBalance || 0) > 0.01)
             .map(item => ({
-                customer: item.customer,
+                customer: item,
                 balance: item.gpayBalance,
-            }))
-            .filter(item => item.balance > 0.01); // Filter out zero or negligible balances
-
-    }, [customers, reports, transactions]);
+            }));
+    }, [customers]);
 
     const summaryStats = useMemo(() => {
         if (!gpayData.length) {
