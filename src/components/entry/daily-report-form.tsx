@@ -10,6 +10,8 @@ import {
   PlusCircle,
   Trash2,
   Search,
+  Check,
+  ChevronsUpDown
 } from "lucide-react";
 import {
   Form,
@@ -30,14 +32,16 @@ import {
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Calendar } from "@/components/ui/calendar";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { type Report } from "@/components/reports/schema";
 import { type Customer } from "@/components/customers/schema";
-import { getCustomers, saveReport } from "@/lib/storage";
-import { CustomerSelectionDialog } from "./customer-selection-dialog";
+import { getCustomers, saveCustomer } from "@/lib/storage";
+import { CustomerForm } from "@/components/customers/customer-form";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 const reportFormSchema = z.object({
   date: z.date({
@@ -82,8 +86,8 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
   const isEditMode = !!initialData;
   const [isBalanceManuallySet, setIsBalanceManuallySet] = useState(isEditMode);
   
-  const [isCustomerSelectorOpen, setIsCustomerSelectorOpen] = useState(false);
-  const [customerTargetField, setCustomerTargetField] = useState<{ arrayName: string; index: number } | null>(null);
+  const [isAddCustomerOpen, setIsAddCustomerOpen] = useState(false);
+  const [newCustomerArrayTarget, setNewCustomerArrayTarget] = useState<{ arrayName: string; index: number } | null>(null);
 
   const refreshCustomers = useCallback(async () => {
     try {
@@ -239,48 +243,109 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     }
   }
 
-  const handleOpenCustomerSelector = (arrayName: string, index: number) => {
-    setCustomerTargetField({ arrayName, index });
-    setIsCustomerSelectorOpen(true);
-  };
+  const handleSaveNewCustomer = async (newCustomerData: Customer) => {
+    try {
+        const savedCustomer = await saveCustomer(newCustomerData);
+        toast({
+            title: "Customer Created",
+            description: `Customer "${savedCustomer.name}" has been added.`,
+        });
+        
+        setCustomers(prev => [...prev, savedCustomer]);
 
-  const handleSelectCustomer = (customerId: string) => {
-    if (customerTargetField) {
-        const { arrayName, index } = customerTargetField;
-        form.setValue(`${arrayName}.${index}.customerId` as any, customerId, { shouldValidate: true });
+        if (newCustomerArrayTarget) {
+            const { arrayName, index } = newCustomerArrayTarget;
+            form.setValue(`${arrayName}.${index}.customerId` as any, savedCustomer.id, { shouldValidate: true });
+        }
+
+        setIsAddCustomerOpen(false);
+        setNewCustomerArrayTarget(null);
+
+    } catch (error) {
+        toast({
+            title: "Save failed",
+            description: "Could not save the new customer.",
+            variant: "destructive",
+        });
     }
-    setIsCustomerSelectorOpen(false);
-    setCustomerTargetField(null);
   };
 
 
-  const renderCustomerSelector = (arrayName: 'creditSales' | 'gpaySales' | 'creditPayments' | 'newConnections', index: number) => (
+  const renderCustomerSelector = (arrayName: 'creditSales' | 'gpaySales' | 'creditPayments' | 'newConnections', index: number) => {
+    const [open, setOpen] = useState(false);
+    return (
      <FormField
       control={form.control}
       name={`${arrayName}.${index}.customerId`}
       render={({ field }) => (
         <FormItem className="flex flex-col">
           <FormLabel>Customer</FormLabel>
-           <div className="flex items-center gap-2">
-            <Input
-              readOnly
-              value={customers.find(c => c.id === field.value)?.name || "No customer selected"}
-              className="flex-grow bg-secondary"
-            />
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={() => handleOpenCustomerSelector(arrayName, index)}
-            >
-              <Search className="h-4 w-4" />
-            </Button>
-          </div>
+          <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+              <FormControl>
+                <Button
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={open}
+                  className={cn(
+                    "w-full justify-between",
+                    !field.value && "text-muted-foreground"
+                  )}
+                >
+                  {field.value
+                    ? customers.find((customer) => customer.id === field.value)?.name
+                    : "Select customer..."}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </FormControl>
+            </PopoverTrigger>
+            <PopoverContent className="w-full p-0">
+              <Command>
+                <CommandInput placeholder="Search customer..." />
+                <CommandList>
+                    <CommandEmpty>
+                        <Button
+                            variant="outline"
+                            className="w-full"
+                            onClick={() => {
+                                setNewCustomerArrayTarget({ arrayName, index });
+                                setIsAddCustomerOpen(true);
+                                setOpen(false);
+                            }}
+                        >
+                            <PlusCircle className="mr-2 h-4 w-4" /> Add New Customer
+                        </Button>
+                    </CommandEmpty>
+                    <CommandGroup>
+                    {customers.map((customer) => (
+                        <CommandItem
+                        value={customer.name}
+                        key={customer.id}
+                        onSelect={() => {
+                            form.setValue(`${arrayName}.${index}.customerId` as any, customer.id, { shouldValidate: true });
+                            setOpen(false);
+                        }}
+                        >
+                        <Check
+                            className={cn(
+                            "mr-2 h-4 w-4",
+                            field.value === customer.id ? "opacity-100" : "opacity-0"
+                            )}
+                        />
+                        {customer.name}
+                        </CommandItem>
+                    ))}
+                    </CommandGroup>
+                </CommandList>
+              </Command>
+            </PopoverContent>
+          </Popover>
           <FormMessage />
         </FormItem>
       )}
     />
-  );
+    )
+  };
 
   return (
     <>
@@ -377,7 +442,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
 
           <Card>
             <CardHeader>
-              <CardTitle>Sales & Payments</CardTitle>
+              <CardTitle>Sales &amp; Payments</CardTitle>
               <CardDescription>Log all cash, credit, GPay sales, and credit payments received.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -535,7 +600,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
 
           <Card>
             <CardHeader>
-              <CardTitle>Expenses & Cash Return</CardTitle>
+              <CardTitle>Expenses &amp; Cash Return</CardTitle>
               <CardDescription>Enter all expenses and the final cash returned.</CardDescription>
             </CardHeader>
             <CardContent className="grid md:grid-cols-2 gap-6">
@@ -607,13 +672,22 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
           </Button>
         </form>
       </Form>
-      <CustomerSelectionDialog
-        isOpen={isCustomerSelectorOpen}
-        onClose={() => setIsCustomerSelectorOpen(false)}
-        onSelectCustomer={handleSelectCustomer}
-        customers={customers}
-        refreshCustomers={refreshCustomers}
-      />
+      <Dialog open={isAddCustomerOpen} onOpenChange={setIsAddCustomerOpen}>
+        <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+                <DialogTitle>Add New Customer</DialogTitle>
+                <DialogDescription>
+                    Fill in the details below. Click save when you're done.
+                </DialogDescription>
+            </DialogHeader>
+            <CustomerForm 
+                onSave={handleSaveNewCustomer}
+                onCancel={() => setIsAddCustomerOpen(false)}
+            />
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
+
+    

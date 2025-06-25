@@ -15,7 +15,7 @@ import type { Customer } from "@/components/customers/schema";
 interface CustomerSelectionDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelectCustomer: (customerId: string) => void;
+  onSelectCustomer: (customerId: string, newCustomer?: Customer) => void;
   customers: Customer[];
   refreshCustomers: () => Promise<void>;
 }
@@ -37,13 +37,14 @@ export function CustomerSelectionDialog({
 
   const handleSaveNewCustomer = async (newCustomerData: Customer) => {
     try {
-        await saveCustomer(newCustomerData);
+        const savedCustomer = await saveCustomer(newCustomerData);
         toast({
             title: "Customer Created",
-            description: `Customer "${newCustomerData.name}" has been added.`,
+            description: `Customer "${savedCustomer.name}" has been added.`,
         });
         setIsAddCustomerOpen(false);
-        await refreshCustomers(); // Refresh the list
+        await refreshCustomers(); // Refresh the list for next time
+        onSelectCustomer(savedCustomer.id, savedCustomer); // Auto-select the new customer
     } catch (error) {
         toast({
             title: "Save failed",
@@ -53,10 +54,14 @@ export function CustomerSelectionDialog({
     }
   };
 
+  const handleSelect = (customer: Customer) => {
+    onSelectCustomer(customer.id);
+  }
+
 
   return (
     <>
-      <Dialog open={isOpen} onOpenChange={onClose}>
+      <Dialog open={isOpen} onOpenChange={(open) => { if(!open) onClose() }}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Select a Customer</DialogTitle>
@@ -65,15 +70,17 @@ export function CustomerSelectionDialog({
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">
-            <Input
-              placeholder="Search by name..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-             <Button variant="outline" onClick={() => setIsAddCustomerOpen(true)}>
-                <PlusCircle className="mr-2 h-4 w-4" />
-                Add New Customer
-             </Button>
+            <div className="flex items-center gap-2">
+                <Input
+                placeholder="Search by name..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                />
+                <Button variant="outline" onClick={() => setIsAddCustomerOpen(true)}>
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Add
+                </Button>
+            </div>
 
             <ScrollArea className="h-[300px] border rounded-md">
               <div className="p-4">
@@ -90,7 +97,7 @@ export function CustomerSelectionDialog({
                         </div>
                         <Button
                           size="sm"
-                          onClick={() => onSelectCustomer(customer.id)}
+                          onClick={() => handleSelect(customer)}
                         >
                           Select
                         </Button>
@@ -123,3 +130,5 @@ export function CustomerSelectionDialog({
     </>
   );
 }
+
+    
