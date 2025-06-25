@@ -163,7 +163,17 @@ export const saveReport = async (report: Report): Promise<Report> => {
     const totalNewConnectionFees = (data.newConnections || []).reduce((sum, p) => sum + p.amount, 0);
     const totalDepositReturned = (data.disconnections || []).reduce((sum, d) => sum + d.depositReturned, 0);
     const totalExpenses = (data.foodExpense || 0) + (data.dieselExpense || 0) + (data.commissionPaid || 0);
-    const cashFromSales = data.balanceCashReturned + totalExpenses + totalDepositReturned - totalCreditPayments - totalNewConnectionFees;
+    
+    // To accurately calculate pure "Cash Sales", we must work backwards from the final cash returned.
+    // 1. Start with the net cash returned by the salesman.
+    const netCashReturned = data.balanceCashReturned;
+    // 2. Add back all cash expenses that were paid out from the day's earnings.
+    const totalCashOut = totalExpenses + totalDepositReturned;
+    const grossCashCollected = netCashReturned + totalCashOut;
+    // 3. Subtract other cash income sources (which are logged as separate transactions).
+    const otherCashIncome = totalCreditPayments + totalNewConnectionFees;
+    // 4. The result is the revenue from cash-only can sales.
+    const cashFromSales = grossCashCollected - otherCashIncome;
 
     if (data.creditPayments && data.creditPayments.length > 0) {
         for (const payment of data.creditPayments) {
@@ -454,3 +464,4 @@ export const clearAllData = async (): Promise<void> => {
 
     await batch.commit();
 };
+
