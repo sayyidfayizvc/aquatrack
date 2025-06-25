@@ -20,43 +20,53 @@ const reportDatePreprocessor = (arg: any) => {
     return arg;
 };
 
-// We use a preprocessor to handle both new string dates and old Firestore timestamp dates.
+// This schema is designed for READING data and is very lenient.
+// It uses .catch() and .default() to handle malformed or missing data from any source,
+// preventing the app from crashing.
 export const reportSchema = z.object({
   id: z.string(),
-  date: z.preprocess(reportDatePreprocessor, z.string()),
-  salesmanName: z.string(),
-  cashSaleCans: z.number(),
-  loadedCans: z.number(),
-  emptyCansReturned: z.number(),
-  balanceCashReturned: z.number(),
-  foodExpense: z.number().default(0),
-  dieselExpense: z.number().default(0),
-  commissionPaid: z.number().default(0),
+  date: z.preprocess(reportDatePreprocessor, z.string()).catch(format(new Date(), "yyyy-MM-dd")),
+  salesmanName: z.string().catch("Unknown Salesman"),
+  
+  cashSaleCans: z.coerce.number().catch(0),
+  loadedCans: z.coerce.number().catch(0),
+  emptyCansReturned: z.coerce.number().catch(0),
+  balanceCashReturned: z.coerce.number().catch(0),
+  
+  foodExpense: z.coerce.number().optional().default(0),
+  dieselExpense: z.coerce.number().optional().default(0),
+  commissionPaid: z.coerce.number().optional().default(0),
+
   creditSales: z.array(z.object({
       customerId: z.string(),
-      cans: z.number(),
-  })),
+      cans: z.coerce.number().catch(0),
+  })).optional().default([]),
+
   gpaySales: z.array(z.object({
       customerId: z.string(),
-      cans: z.number(),
-  })),
+      cans: z.coerce.number().catch(0),
+  })).optional().default([]),
+
   creditPayments: z.array(z.object({
       customerId: z.string(),
-      amount: z.number(),
-  })).optional(),
+      amount: z.coerce.number().catch(0),
+  })).optional().default([]),
+
   newConnections: z.array(z.object({
       customerId: z.string(),
-      amount: z.number(),
-  })).optional(),
+      amount: z.coerce.number().catch(0),
+  })).optional().default([]),
+
   creditReturns: z.array(z.object({
       customerId: z.string(),
-      cans: z.number(),
-  })).optional(), // Keep for backwards compatibility if needed, but new logic uses creditPayments
+      cans: z.coerce.number().catch(0),
+  })).optional().default([]),
+  
   disconnections: z.array(z.object({
       customerId: z.string().optional(),
-      cansReturned: z.coerce.number().min(0, "Cans returned cannot be negative"),
-      depositReturned: z.coerce.number().min(0, "Deposit returned cannot be negative"),
-  })).optional(),
+      cansReturned: z.coerce.number().catch(0),
+      depositReturned: z.coerce.number().catch(0),
+  })).optional().default([]),
 });
 
 
