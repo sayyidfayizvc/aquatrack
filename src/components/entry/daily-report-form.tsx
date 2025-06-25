@@ -213,7 +213,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
   const CustomerCombobox = ({ field, form, fieldName }: { field: any; form: any; fieldName: string }) => {
     const [open, setOpen] = useState(false);
     
-    const selectedCustomerName = customers.find(c => c.id === field.value)?.name;
+    const selectedCustomer = customers.find(c => c.id === field.value);
 
     return (
       <Popover open={open} onOpenChange={setOpen}>
@@ -225,13 +225,24 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
               aria-expanded={open}
               className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
             >
-              {selectedCustomerName || "Select a customer"}
+              {selectedCustomer ? selectedCustomer.name : "Select a customer"}
               <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
             </Button>
           </FormControl>
         </PopoverTrigger>
         <PopoverContent className="w-[300px] p-0">
-          <Command>
+          <Command
+             filter={(value, search) => {
+              if (value === "___add-new-customer___") {
+                return 1;
+              }
+              const customer = customers.find(c => c.id === value);
+              if (customer && customer.name.toLowerCase().includes(search.toLowerCase())) {
+                return 1;
+              }
+              return 0;
+            }}
+          >
             <CommandInput placeholder="Search customer..." />
             <CommandList>
               <CommandEmpty>No customer found.</CommandEmpty>
@@ -610,5 +621,3 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     </>
   );
 }
-
-    
