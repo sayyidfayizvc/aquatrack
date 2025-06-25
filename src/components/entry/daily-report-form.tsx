@@ -32,7 +32,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
@@ -237,7 +237,15 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
           </FormControl>
         </PopoverTrigger>
         <PopoverContent className="w-[300px] p-0">
-          <Command>
+          <Command
+            filter={(value, search) => {
+                const customer = customers.find(c => c.id === value)
+                if (customer && customer.name.toLowerCase().includes(search.toLowerCase())) {
+                    return 1
+                }
+                return 0
+            }}
+          >
             <CommandInput placeholder="Search customer..." />
             
             <div className="p-1 border-b">
@@ -259,8 +267,8 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                   <CommandItem
                     key={customer.id}
                     value={customer.id}
-                    onSelect={(currentValue) => {
-                      form.setValue(fieldName, currentValue === field.value ? "" : currentValue);
+                    onSelect={() => {
+                      form.setValue(fieldName, customer.id);
                       setOpen(false);
                     }}
                   >
