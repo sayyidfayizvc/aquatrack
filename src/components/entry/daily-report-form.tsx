@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm } from "react-hook-form";
 import * as z from "zod";
@@ -86,6 +86,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
   const { toast } = useToast();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const isEditMode = !!initialData;
+  const [isBalanceManuallySet, setIsBalanceManuallySet] = useState(isEditMode);
 
   const [isAddCustomerDialogOpen, setIsAddCustomerDialogOpen] = useState(false);
   const [newCustomerTargetField, setNewCustomerTargetField] = useState<NewCustomerTarget | null>(null);
@@ -108,6 +109,14 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
   useEffect(() => {
     refreshCustomers();
   }, [refreshCustomers]);
+  
+  const avgPrice = useMemo(() => {
+    if (customers.length === 0) return 70; // Default price
+    const activeCustomers = customers.filter(c => c.active);
+    if (activeCustomers.length === 0) return 70;
+    return activeCustomers.reduce((sum, c) => sum + c.pricePerCan, 0) / activeCustomers.length;
+  }, [customers]);
+
 
   const defaultValues = isEditMode && initialData ? {
     ...initialData,
@@ -132,6 +141,33 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     resolver: zodResolver(reportFormSchema),
     defaultValues,
   });
+  
+  const watchedFields = form.watch([
+      "cashSaleCans",
+      "creditPayments",
+      "foodExpense",
+      "dieselExpense",
+      "commissionPaid",
+  ]);
+
+  useEffect(() => {
+    if (isBalanceManuallySet || form.formState.isSubmitting) return;
+
+    const { cashSaleCans, creditPayments, foodExpense, dieselExpense, commissionPaid } = form.getValues();
+
+    const cashFromSales = (cashSaleCans || 0) * avgPrice;
+    const cashFromPayments = (creditPayments || []).reduce((sum, p) => sum + (p.amount || 0), 0);
+    const totalCashIn = cashFromSales + cashFromPayments;
+
+    const totalExpenses = (foodExpense || 0) + (dieselExpense || 0) + (commissionPaid || 0);
+
+    const calculatedBalance = totalCashIn - totalExpenses;
+    
+    form.setValue("balanceCashReturned", parseFloat(calculatedBalance.toFixed(2)), { shouldValidate: true });
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watchedFields, avgPrice, form, isBalanceManuallySet]);
+
 
   useEffect(() => {
     if (initialData) {
@@ -140,6 +176,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
             creditPayments: initialData.creditPayments || [],
             date: new Date(initialData.date),
         });
+        setIsBalanceManuallySet(true);
     }
   }, [initialData, form]);
 
@@ -180,7 +217,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                 gpaySales: [],
                 creditPayments: []
             });
-
+            setIsBalanceManuallySet(false);
         }
         
         onSuccess?.();
@@ -205,11 +242,8 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
         await refreshCustomers();
         
         if (newCustomerTargetField) {
-            const fieldName = newCustomerTargetField.field;
-            const index = newCustomerTargetField.index;
-            const fieldArrayName = newCustomerTargetField.arrayName;
-            
-            form.setValue(`${fieldArrayName}.${index}.${fieldName}` as any, savedCustomer.id);
+            const { arrayName, index, field } = newCustomerTargetField;
+            form.setValue(`${arrayName}.${index}.${field}` as any, savedCustomer.id);
             setNewCustomerTargetField(null);
         }
     } catch (error) {
@@ -240,8 +274,14 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     const handleAddNewCustomer = () => {
       setNewCustomerTargetField({ arrayName, index, field: 'customerId' });
       setIsAddCustomerDialogOpen(true);
-      setOpen(false); // Close the popover when opening the dialog
+      setOpen(false);
     };
+    
+    const [filter, setFilter] = useState('');
+    const filteredCustomers = useMemo(() => {
+        if (!filter) return customers;
+        return customers.filter(c => c.name.toLowerCase().includes(filter.toLowerCase()));
+    }, [filter, customers]);
 
     return (
       <Popover open={open} onOpenChange={setOpen}>
@@ -263,6 +303,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
           </FormControl>
         </PopoverTrigger>
         <PopoverContent className="w-[300px] p-0">
+          <Command>
             <div className="p-1 border-b">
                 <Button
                     onClick={handleAddNewCustomer}
@@ -273,20 +314,22 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                     Add New Customer
                 </Button>
             </div>
-          <Command>
             <CommandInput
               placeholder="Search customer..."
+              value={filter}
+              onValueChange={setFilter}
             />
             <CommandList>
               <CommandEmpty>No customer found.</CommandEmpty>
               <CommandGroup>
-                {customers.map((customer) => (
+                {filteredCustomers.map((customer) => (
                   <CommandItem
-                    value={customer.name}
+                    value={customer.id}
                     key={customer.id}
-                    onSelect={() => {
-                      form.setValue(fieldName, customer.id);
+                    onSelect={(currentValue) => {
+                      form.setValue(fieldName, currentValue === field.value ? "" : currentValue);
                       setOpen(false);
+                      setFilter('');
                     }}
                   >
                     <Check
@@ -611,6 +654,10 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                           type="number"
                           placeholder="e.g., 1200"
                           {...field}
+                          onChange={(e) => {
+                            field.onChange(e.target.value === '' ? '' : parseFloat(e.target.value));
+                            setIsBalanceManuallySet(true);
+                          }}
                         />
                       </FormControl>
                       <FormMessage />

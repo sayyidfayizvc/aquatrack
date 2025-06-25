@@ -1,4 +1,5 @@
-import { Activity, Droplets, Users, IndianRupee } from "lucide-react";
+import Link from "next/link";
+import { Activity, Droplets, Users, IndianRupee, CircleDollarSign, CreditCard } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import StatCard from "@/components/dashboard/stat-card";
 import { OverviewChart } from "@/components/dashboard/overview-chart";
@@ -55,9 +56,34 @@ export default async function DashboardPage() {
         }
     });
 
-    // --- Recent Reports Calculation ---
+    // --- Recent Reports & Dues Calculation ---
     const customerPriceMap = new Map(customers.map(c => [c.id, c.pricePerCan]));
     const avgPrice = customers.length > 0 ? customers.reduce((sum, c) => sum + c.pricePerCan, 0) / customers.length : 70;
+
+    let totalCreditDue = 0;
+    let totalGpayDue = 0;
+
+    reports.forEach(report => {
+        report.creditSales.forEach(sale => {
+            const price = customerPriceMap.get(sale.customerId) || avgPrice;
+            totalCreditDue += sale.cans * price;
+        });
+        report.gpaySales.forEach(sale => {
+            const price = customerPriceMap.get(sale.customerId) || avgPrice;
+            totalGpayDue += sale.cans * price;
+        });
+    });
+
+    transactions.forEach(t => {
+        if (t.type === 'income' && t.customerId) {
+            if (t.category === 'Credit Payment') {
+                totalCreditDue -= t.amount;
+            } else if (t.category === 'GPay Payment') {
+                totalGpayDue -= t.amount;
+            }
+        }
+    });
+
 
     const processedReports = reports.map(report => {
         const creditRevenue = report.creditSales.reduce((acc, sale) => {
@@ -91,7 +117,7 @@ export default async function DashboardPage() {
         <h2 className="text-3xl font-bold tracking-tight">Dashboard</h2>
       </div>
       <div className="space-y-4">
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           <StatCard
             title="Total Revenue"
             value={formatCurrency(totalRevenue)}
@@ -110,6 +136,22 @@ export default async function DashboardPage() {
             description="Currently active customers"
             icon={Users}
           />
+           <Link href="/credit">
+            <StatCard
+              title="Total Credit Due"
+              value={formatCurrency(totalCreditDue)}
+              description="Outstanding customer credit"
+              icon={CircleDollarSign}
+            />
+          </Link>
+          <Link href="/gpay">
+            <StatCard
+              title="Total GPay Due"
+              value={formatCurrency(totalGpayDue)}
+              description="Outstanding GPay payments"
+              icon={CreditCard}
+            />
+          </Link>
           <StatCard
             title="Total Expenses"
             value={formatCurrency(totalExpenses)}
