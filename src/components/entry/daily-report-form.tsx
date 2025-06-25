@@ -33,7 +33,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList, CommandGroup } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
@@ -222,7 +222,6 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     }
   };
 
-
   const CustomerCombobox = ({
     field,
     form,
@@ -241,7 +240,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     const handleAddNewCustomer = () => {
       setNewCustomerTargetField({ arrayName, index, field: 'customerId' });
       setIsAddCustomerDialogOpen(true);
-      setOpen(false);
+      setOpen(false); // Close the popover when opening the dialog
     };
 
     return (
@@ -264,53 +263,44 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
           </FormControl>
         </PopoverTrigger>
         <PopoverContent className="w-[300px] p-0">
-          <Command
-            filter={(value, search) => {
-              const customer = customers.find((c) => c.id === value);
-              if (customer) {
-                return customer.name.toLowerCase().includes(search.toLowerCase()) ? 1 : 0;
-              }
-              return 0;
-            }}
-          >
-            <div className="flex items-center border-b px-3">
-              <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
-              <CommandInput
-                placeholder="Search customer..."
-                className="flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none border-0 shadow-none focus-visible:ring-0"
-              />
+            <div className="p-1 border-b">
+                <Button
+                    onClick={handleAddNewCustomer}
+                    variant="ghost"
+                    className="w-full justify-start text-primary hover:text-primary"
+                >
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Add New Customer
+                </Button>
             </div>
-            
+          <Command>
+            <CommandInput
+              placeholder="Search customer..."
+            />
             <CommandList>
-                <div className="p-1 border-b">
-                    <CommandItem onSelect={handleAddNewCustomer} className="text-primary hover:text-primary cursor-pointer">
-                        <PlusCircle className="mr-2 h-4 w-4" />
-                        Add New Customer
-                    </CommandItem>
-                </div>
-
-                <CommandEmpty>No customer found.</CommandEmpty>
-                
+              <CommandEmpty>No customer found.</CommandEmpty>
+              <CommandGroup>
                 {customers.map((customer) => (
-                    <CommandItem
-                        value={customer.id}
-                        key={customer.id}
-                        onSelect={() => {
-                            form.setValue(fieldName, customer.id);
-                            setOpen(false);
-                        }}
-                    >
-                        <Check
-                        className={cn(
-                            "mr-2 h-4 w-4",
-                            customer.id === field.value
-                            ? "opacity-100"
-                            : "opacity-0"
-                        )}
-                        />
-                        {customer.name}
-                    </CommandItem>
+                  <CommandItem
+                    value={customer.name}
+                    key={customer.id}
+                    onSelect={() => {
+                      form.setValue(fieldName, customer.id);
+                      setOpen(false);
+                    }}
+                  >
+                    <Check
+                      className={cn(
+                        "mr-2 h-4 w-4",
+                        customer.id === field.value
+                          ? "opacity-100"
+                          : "opacity-0"
+                      )}
+                    />
+                    {customer.name}
+                  </CommandItem>
                 ))}
+              </CommandGroup>
             </CommandList>
           </Command>
         </PopoverContent>
