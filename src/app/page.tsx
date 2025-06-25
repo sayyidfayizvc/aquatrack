@@ -1,3 +1,4 @@
+
 import Link from "next/link";
 import { Activity, Droplets, Users, IndianRupee, CircleDollarSign, CreditCard } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -22,9 +23,13 @@ export default async function DashboardPage() {
     // --- Stat Card Calculations ---
     const activeCustomers = customers.filter(c => c.active).length;
 
-    const totalRevenue = transactions
+    const manualIncome = transactions
         .filter(t => t.type === 'income')
         .reduce((sum, t) => sum + t.amount, 0);
+    
+    const reportIncome = reports.reduce((sum, r) => sum + r.balanceCashReturned, 0);
+
+    const totalRevenue = manualIncome + reportIncome;
 
     const totalExpenses = transactions
         .filter(t => t.type === 'expense')
