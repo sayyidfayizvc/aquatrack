@@ -24,14 +24,24 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { transactionSchema, transactionCategories, type Transaction } from "./schema";
+import { transactionCategoryEnum, transactionCategories, type Transaction } from "./schema";
 import { type Customer } from "@/components/customers/schema";
 import { getCustomers } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
 
 
-const formSchema = transactionSchema.omit({ id: true });
-type FormValues = z.infer<typeof formSchema>;
+const transactionFormSchema = z.object({
+    date: z.date({
+        required_error: "A date for the transaction is required.",
+    }),
+    description: z.string().min(1, "Description is required."),
+    type: z.enum(['income', 'expense']),
+    category: transactionCategoryEnum,
+    amount: z.coerce.number().positive("Amount must be a positive number."),
+    customerId: z.string().optional(),
+});
+
+type FormValues = z.infer<typeof transactionFormSchema>;
 
 interface TransactionFormProps {
     initialData?: Transaction;
@@ -45,11 +55,19 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
     const [customers, setCustomers] = useState<Customer[]>([]);
     const { toast } = useToast();
 
-    const getInitialValues = () => {
-        const defaults = initialData ? {
-            ...initialData,
-            date: new Date(initialData.date),
-        } : {
+    const getInitialValues = (): FormValues => {
+        if (initialData) {
+             return {
+                date: new Date(initialData.date),
+                description: initialData.description || "",
+                type: initialData.type || 'expense',
+                category: initialData.category || 'Other',
+                amount: initialData.amount || 0,
+                customerId: initialData.customerId || undefined,
+            };
+        }
+        
+        return {
             date: new Date(),
             description: "",
             type: "expense" as const,
@@ -58,21 +76,16 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
             customerId: undefined,
             ...prefill,
         };
-        
-        defaults.description = defaults.description || "";
-        defaults.amount = defaults.amount || 0;
-        
-        return defaults;
     }
 
     const form = useForm<FormValues>({
-        resolver: zodResolver(formSchema),
+        resolver: zodResolver(transactionFormSchema),
         defaultValues: getInitialValues()
     });
     
     useEffect(() => {
         form.reset(getInitialValues());
-    }, [initialData, prefill]);
+    }, [initialData, prefill, form]);
 
     useEffect(() => {
         async function loadCustomers() {
@@ -97,6 +110,7 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
     const handleSubmit = (values: FormValues) => {
         const transactionData: Transaction = {
             id: initialData?.id || `TXN_NEW_${Date.now()}`,
+            reportId: initialData?.reportId,
             ...values,
             customerId: (values.category === 'Credit Payment' || values.category === 'GPay Payment') ? values.customerId : undefined,
         };
@@ -198,7 +212,7 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
                         render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Customer</FormLabel>
-                                <Select onValueChange={field.onChange} value={field.value}>
+                                <Select onValueChange={field.onChange} value={field.value || undefined}>
                                     <FormControl><SelectTrigger><SelectValue placeholder="Select a customer" /></SelectTrigger></FormControl>
                                     <SelectContent>
                                         {customers.map(c => (

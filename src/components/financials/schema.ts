@@ -6,8 +6,12 @@ const firestoreDatePreprocessor = (arg: any) => {
         return arg.toDate();
     }
     if (typeof arg === 'string' || arg instanceof Date) {
-        return new Date(arg);
+        const d = new Date(arg);
+        if (!isNaN(d.getTime())) {
+            return d;
+        }
     }
+    // Let zod handle the error/catch for other invalid types
     return arg;
 };
 
@@ -33,13 +37,13 @@ export const transactionCategoryEnum = z.enum(transactionCategories);
 
 export const transactionSchema = z.object({
   id: z.string(),
-  date: z.preprocess(firestoreDatePreprocessor, z.date()),
-  description: z.string().min(1, "Description is required."),
-  type: z.enum(['income', 'expense']),
-  category: transactionCategoryEnum,
-  amount: z.coerce.number().positive("Amount must be a positive number."),
-  customerId: z.string().optional(),
-  reportId: z.string().optional(),
+  date: z.preprocess(firestoreDatePreprocessor, z.date()).catch(new Date()),
+  description: z.string().catch("Unknown Transaction"),
+  type: z.enum(['income', 'expense']).catch('expense'),
+  category: transactionCategoryEnum.catch('Other'),
+  amount: z.coerce.number().catch(0),
+  customerId: z.string().optional().nullable(),
+  reportId: z.string().optional().nullable(),
 });
 
 export type Transaction = z.infer<typeof transactionSchema>;
