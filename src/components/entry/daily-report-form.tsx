@@ -215,6 +215,12 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     
     const selectedCustomer = customers.find(c => c.id === field.value);
 
+    const handleAddNewCustomer = () => {
+        setNewCustomerTargetField(fieldName);
+        setIsAddCustomerDialogOpen(true);
+        setOpen(false);
+    };
+
     return (
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
@@ -231,36 +237,24 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
           </FormControl>
         </PopoverTrigger>
         <PopoverContent className="w-[300px] p-0">
-          <Command
-             filter={(value, search) => {
-              if (value === "___add-new-customer___") {
-                return 1;
-              }
-              const customer = customers.find(c => c.id === value);
-              if (customer && customer.name.toLowerCase().includes(search.toLowerCase())) {
-                return 1;
-              }
-              return 0;
-            }}
-          >
+          <Command>
             <CommandInput placeholder="Search customer..." />
+            
+            <div className="p-1 border-b">
+                 <Button
+                    type="button"
+                    variant="ghost"
+                    className="w-full justify-start text-primary hover:text-primary"
+                    onClick={handleAddNewCustomer}
+                >
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Add New Customer
+                </Button>
+            </div>
+            
             <CommandList>
               <CommandEmpty>No customer found.</CommandEmpty>
               <CommandGroup>
-                <CommandItem
-                  value="___add-new-customer___"
-                  onSelect={() => {
-                    setNewCustomerTargetField(fieldName);
-                    setIsAddCustomerDialogOpen(true);
-                    setOpen(false);
-                  }}
-                >
-                  <PlusCircle className="mr-2 h-4 w-4 text-primary" />
-                  <span className="font-medium text-primary">Add New Customer</span>
-                </CommandItem>
-              </CommandGroup>
-              <CommandSeparator />
-              <CommandGroup heading="Customers">
                 {customers.map((customer) => (
                   <CommandItem
                     key={customer.id}
