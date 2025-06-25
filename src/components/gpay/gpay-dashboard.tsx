@@ -12,6 +12,11 @@ import { DataTable } from "./data-table";
 import { getColumns, type GpayData } from "./columns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { TransactionForm } from "@/components/financials/transaction-form";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CreditCard, Users, TrendingUp } from "lucide-react";
+
+const formatCurrency = (amount: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(amount);
+
 
 export function GpayDashboard() {
     const [customers, setCustomers] = useState<Customer[]>([]);
@@ -82,6 +87,19 @@ export function GpayDashboard() {
 
     }, [customers, reports, transactions]);
 
+    const summaryStats = useMemo(() => {
+        if (!gpayData.length) {
+            return { total: 0, count: 0, max: 0 };
+        }
+        const total = gpayData.reduce((sum, item) => sum + item.balance, 0);
+        const max = gpayData.reduce((maxVal, item) => (item.balance > maxVal ? item.balance : maxVal), 0);
+        return {
+            total,
+            count: gpayData.length,
+            max,
+        };
+    }, [gpayData]);
+
     const handleOpenPaymentForm = (customer: Customer) => {
         setPaymentCustomer(customer);
         setIsFormOpen(true);
@@ -124,6 +142,36 @@ export function GpayDashboard() {
 
     return (
         <div className="space-y-6">
+            <div className="grid gap-4 md:grid-cols-3">
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Total Outstanding GPay</CardTitle>
+                        <CreditCard className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{formatCurrency(summaryStats.total)}</div>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Customers with GPay Dues</CardTitle>
+                        <Users className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{summaryStats.count}</div>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Highest Individual GPay Debt</CardTitle>
+                        <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{formatCurrency(summaryStats.max)}</div>
+                    </CardContent>
+                </Card>
+            </div>
+
             {isLoading ? <Loader /> : <DataTable columns={columns} data={gpayData} />}
 
              <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
