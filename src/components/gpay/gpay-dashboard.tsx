@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { TransactionForm } from "@/components/financials/transaction-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CreditCard, Users, TrendingUp } from "lucide-react";
+import { calculateAllCustomerBalances } from "@/lib/balance";
 
 const formatCurrency = (amount: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(amount);
 
@@ -55,35 +56,14 @@ export function GpayDashboard() {
     }, [refreshData]);
 
     const gpayData = useMemo((): GpayData[] => {
-        if (!customers.length) return [];
+        const allBalances = calculateAllCustomerBalances(customers, reports, transactions);
 
-        const customerMap = new Map(customers.map(c => [c.id, c]));
-        
-        const balances = new Map<string, number>();
-
-        // Calculate GPay dues from sales
-        reports.forEach(report => {
-            report.gpaySales.forEach(sale => {
-                const customer = customerMap.get(sale.customerId);
-                if (customer) {
-                    const currentBalance = balances.get(sale.customerId) || 0;
-                    balances.set(sale.customerId, currentBalance + (sale.cans * customer.pricePerCan));
-                }
-            });
-        });
-
-        // Subtract payments
-        transactions.forEach(t => {
-            if (t.type === 'income' && t.category === 'GPay Payment' && t.customerId) {
-                const currentBalance = balances.get(t.customerId) || 0;
-                balances.set(t.customerId, currentBalance - t.amount);
-            }
-        });
-        
-        return customers.map(customer => ({
-            customer,
-            balance: balances.get(customer.id) || 0,
-        })).filter(item => item.balance > 0.01); // Filter out zero or negligible balances
+        return allBalances
+            .map(item => ({
+                customer: item.customer,
+                balance: item.gpayBalance,
+            }))
+            .filter(item => item.balance > 0.01); // Filter out zero or negligible balances
 
     }, [customers, reports, transactions]);
 

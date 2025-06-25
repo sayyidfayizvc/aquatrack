@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { TransactionForm } from "@/components/financials/transaction-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IndianRupee, Users, TrendingUp } from "lucide-react";
+import { calculateAllCustomerBalances } from "@/lib/balance";
 
 
 const formatCurrency = (amount: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(amount);
@@ -56,38 +57,14 @@ export function CreditDashboard() {
     }, [refreshData]);
 
     const creditData = useMemo((): CreditData[] => {
-        if (!customers.length) return [];
-
-        const customerMap = new Map(customers.map(c => [c.id, c]));
-        const priceMap = new Map(customers.map(c => [c.id, c.pricePerCan]));
-        const avgPrice = customers.length > 0 ? customers.reduce((sum, c) => sum + c.pricePerCan, 0) / customers.length : 70;
+        const allBalances = calculateAllCustomerBalances(customers, reports, transactions);
         
-        const balances = new Map<string, number>();
-
-        // Calculate credit from sales
-        reports.forEach(report => {
-            report.creditSales.forEach(sale => {
-                const customer = customerMap.get(sale.customerId);
-                if (customer) {
-                    const currentBalance = balances.get(sale.customerId) || 0;
-                    const price = priceMap.get(sale.customerId) || avgPrice;
-                    balances.set(sale.customerId, currentBalance + (sale.cans * price));
-                }
-            });
-        });
-
-        // Subtract payments from transactions
-        transactions.forEach(t => {
-            if (t.type === 'income' && t.category === 'Credit Payment' && t.customerId) {
-                const currentBalance = balances.get(t.customerId) || 0;
-                balances.set(t.customerId, currentBalance - t.amount);
-            }
-        });
-        
-        return customers.map(customer => ({
-            customer,
-            balance: balances.get(customer.id) || 0,
-        })).filter(item => item.balance > 0.01); // Filter out zero or negligible balances
+        return allBalances
+            .map(item => ({
+                customer: item.customer,
+                balance: item.creditBalance,
+            }))
+            .filter(item => item.balance > 0.01); // Filter out zero or negligible balances
 
     }, [customers, reports, transactions]);
 

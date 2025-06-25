@@ -7,6 +7,7 @@ import { OverviewChart } from "@/components/dashboard/overview-chart";
 import { RecentReports } from "@/components/dashboard/recent-reports";
 import { getCustomers, getReports, getTransactions } from "@/lib/storage";
 import { format, subMonths, getMonth } from "date-fns";
+import { calculateAllCustomerBalances } from "@/lib/balance";
 
 const formatCurrency = (amount: number) => new Intl.NumberFormat("en-IN", {
     style: "currency",
@@ -56,34 +57,16 @@ export default async function DashboardPage() {
         }
     });
 
-    // --- Recent Reports & Dues Calculation ---
+    // --- Dues Calculation ---
+    const allBalances = calculateAllCustomerBalances(customers, reports, transactions);
+
+    const totalCreditDue = allBalances.reduce((sum, b) => sum + b.creditBalance, 0);
+    const totalGpayDue = allBalances.reduce((sum, b) => sum + b.gpayBalance, 0);
+
+
+    // --- Recent Reports Calculation ---
     const customerPriceMap = new Map(customers.map(c => [c.id, c.pricePerCan]));
     const avgPrice = customers.length > 0 ? customers.reduce((sum, c) => sum + c.pricePerCan, 0) / customers.length : 70;
-
-    let totalCreditDue = 0;
-    let totalGpayDue = 0;
-
-    reports.forEach(report => {
-        report.creditSales.forEach(sale => {
-            const price = customerPriceMap.get(sale.customerId) || avgPrice;
-            totalCreditDue += sale.cans * price;
-        });
-        report.gpaySales.forEach(sale => {
-            const price = customerPriceMap.get(sale.customerId) || avgPrice;
-            totalGpayDue += sale.cans * price;
-        });
-    });
-
-    transactions.forEach(t => {
-        if (t.type === 'income' && t.customerId) {
-            if (t.category === 'Credit Payment') {
-                totalCreditDue -= t.amount;
-            } else if (t.category === 'GPay Payment') {
-                totalGpayDue -= t.amount;
-            }
-        }
-    });
-
 
     const processedReports = reports.map(report => {
         const creditRevenue = report.creditSales.reduce((acc, sale) => {
