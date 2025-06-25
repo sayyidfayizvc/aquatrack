@@ -75,55 +75,69 @@ export default function DevGuidePage() {
         <div className="p-4 md:p-8">
             <div className="max-w-4xl mx-auto space-y-8">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight">Developer Guide</h1>
-                    <p className="text-muted-foreground">How Customer Credit & GPay Balances Work</p>
+                    <h1 className="text-3xl font-bold tracking-tight">Developer Integration Guide</h1>
+                    <p className="text-muted-foreground">How to read and write data correctly from another application.</p>
                 </div>
 
                 <Card>
                     <CardHeader>
-                        <CardTitle>Core Concept: Reading Balances</CardTitle>
+                        <CardTitle>Core Concept: Centralized Balances</CardTitle>
                         <CardDescription>
-                            Customer balances are not calculated on the fly. They are stored as fields (`creditBalance` and `gpayBalance`) directly on the customer document in Firestore. This makes reading data fast and efficient.
+                            Customer balances (`creditBalance` and `gpayBalance`) are stored directly on the customer document in Firestore. Your other app should **only read these values**, not calculate them.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
                          <p>
-                            To get any customer's current balance, you simply need to read their document from the `customers` collection and check the `creditBalance` and `gpayBalance` fields.
+                            To get any customer's current balance, you simply need to read their document from the `customers` collection and check the `creditBalance` and `gpayBalance` fields. This makes reading data very fast and efficient.
                         </p>
                     </CardContent>
                 </Card>
-                
+
                 <Card>
                     <CardHeader>
-                        <CardTitle>How Balances are Written (The "Backend" Logic)</CardTitle>
+                        <CardTitle>Required Data Structure for Balance Updates</CardTitle>
                         <CardDescription>
-                            All logic for updating balances is contained within `src/lib/storage.ts`. This ensures data stays consistent. Your other app does not need to replicate this logic; it only needs to read the final balances.
+                            For balances to update automatically, your other application must save Daily Report documents with the correct data structure. If the `creditPayments` array is missing, this app cannot process those payments.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
-                        <p>
-                            Two main functions handle all balance updates:
+                    <CardContent>
+                        <p className="mb-4">
+                            Below is an example of the minimal JSON structure a document in the `reports` collection must have.
                         </p>
-                         <ul className="list-disc pl-5 space-y-2 text-sm">
-                            <li>
-                                <strong>`saveReport(report)`:</strong> This is the most complex function, triggered when a Daily Report is saved. It uses a Firestore `writeBatch` to do everything at once:
-                                <ul className="list-circle pl-5 mt-1">
-                                    <li>Calculates balance changes from all sales (credit/GPay) and payments.</li>
-                                    <li>Updates the `creditBalance` and `gpayBalance` on multiple customer documents using `increment`.</li>
-                                    <li>Creates new documents in the `transactions` collection for accounting (e.g., Sales Revenue, Expenses).</li>
-                                </ul>
-                            </li>
-                            <li>
-                                <strong>`saveTransaction(transaction)`:</strong> This handles standalone financial entries (e.g., from the Credit or Financials page).
-                                 <ul className="list-circle pl-5 mt-1">
-                                    <li>If the transaction category is 'Credit Payment', 'GPay Payment', or 'Manual Credit', it finds the relevant customer.</li>
-                                    <li>It updates their `creditBalance` or `gpayBalance` using `increment`.</li>
-                                    <li>This also uses a `writeBatch` to ensure the transaction and the balance update happen together.</li>
-                                </ul>
-                            </li>
+                        <pre className="p-4 bg-secondary rounded-md text-xs overflow-x-auto">
+                            <code>
+{`{
+  "date": "2024-07-28", // Format: yyyy-MM-dd
+  "salesmanName": "Salesman from Other App",
+  "loadedCans": 100,
+  "emptyCansReturned": 90,
+  "cashSaleCans": 50,
+  "foodExpense": 150,
+  "dieselExpense": 500,
+  "commissionPaid": 300,
+  "balanceCashReturned": 1200,
+  "creditSales": [
+    { "customerId": "some_customer_id_1", "cans": 2 }
+  ],
+  "gpaySales": [
+    { "customerId": "some_customer_id_2", "cans": 1 }
+  ],
+  "creditPayments": [
+    { "customerId": "some_customer_id_3", "amount": 500 }
+  ]
+}`}
+                            </code>
+                        </pre>
+                        <p className="mt-4 text-sm">
+                            When a report is saved with this structure, this app's backend logic will automatically:
+                        </p>
+                        <ul className="list-disc pl-5 mt-2 text-sm space-y-1">
+                            <li>Increase the `creditBalance` for customers in `creditSales`.</li>
+                            <li>Increase the `gpayBalance` for customers in `gpaySales`.</li>
+                            <li><strong>Decrease</strong> the `creditBalance` for customers in `creditPayments`.</li>
                         </ul>
-                         <p className="text-xs text-muted-foreground pt-2">
-                           By using `writeBatch` and `increment`, the system guarantees that all database changes are atomic. This prevents partial updates and ensures your financial data is always reliable.
+                         <p className="mt-3 text-xs text-muted-foreground">
+                           By creating documents with this exact structure, you trigger the balance update logic and keep both apps perfectly in sync.
                         </p>
                     </CardContent>
                 </Card>
@@ -132,7 +146,7 @@ export default function DevGuidePage() {
                     <CardHeader>
                         <CardTitle>Live Example: Reading Balances</CardTitle>
                         <CardDescription>
-                           To get a customer's current balance, you only need to read their document from the 'customers' collection. Use the tool below to see it in action. This is the logic you can replicate in your other application.
+                           This tool demonstrates how to read the final, calculated balances from a customer document. This is the simple logic your other application should use.
                         </CardDescription>
                     </CardHeader>
                     <CardContent>
