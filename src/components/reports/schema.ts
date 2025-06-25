@@ -29,9 +29,9 @@ export const reportSchema = z.object({
   loadedCans: z.number(),
   emptyCansReturned: z.number(),
   balanceCashReturned: z.number(),
-  foodExpense: z.number(),
-  dieselExpense: z.number(),
-  commissionPaid: z.number(),
+  foodExpense: z.number().default(0),
+  dieselExpense: z.number().default(0),
+  commissionPaid: z.number().default(0),
   creditSales: z.array(z.object({
       customerId: z.string(),
       cans: z.number(),
