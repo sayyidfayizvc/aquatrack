@@ -53,7 +53,7 @@ export const reportSchema = z.object({
       cans: z.number(),
   })).optional(), // Keep for backwards compatibility if needed, but new logic uses creditPayments
   disconnections: z.array(z.object({
-      customerId: z.string(),
+      customerId: z.string().optional(),
       cansReturned: z.coerce.number().min(0, "Cans returned cannot be negative"),
       depositReturned: z.coerce.number().min(0, "Deposit returned cannot be negative"),
   })).optional(),
