@@ -35,6 +35,8 @@ export function ReportInvoice({ report, customers }: ReportInvoiceProps) {
     const totalCreditPayments = (report.creditPayments || []).reduce((sum, p) => sum + p.amount, 0);
     const totalNewConnectionFees = (report.newConnections || []).reduce((sum, p) => sum + p.amount, 0);
     const totalExpenses = report.foodExpense + report.dieselExpense + report.commissionPaid;
+    const totalDepositReturned = (report.disconnections || []).reduce((sum, d) => sum + d.depositReturned, 0);
+
 
     return (
         <div className="bg-white text-gray-800 p-10 font-sans" style={{ width: '210mm', minHeight: '297mm', color: '#000' }}>
@@ -84,11 +86,13 @@ export function ReportInvoice({ report, customers }: ReportInvoiceProps) {
             
             <section className="grid grid-cols-2 gap-8 mt-8">
                 <div>
-                    <h3 className="text-lg font-semibold border-b pb-2 mb-2">Detailed Sales</h3>
-                     {report.creditSales.length > 0 && <h4 className="font-semibold mt-2">Credit:</h4>}
+                    <h3 className="text-lg font-semibold border-b pb-2 mb-2">Detailed Sales & Returns</h3>
+                     {report.creditSales.length > 0 && <h4 className="font-semibold mt-2">Credit Sales:</h4>}
                      {report.creditSales.map((s,i) => <p key={i} className="text-xs pl-2">{getCustomerName(s.customerId)}: {s.cans} cans</p>)}
-                     {report.gpaySales.length > 0 && <h4 className="font-semibold mt-2">GPay:</h4>}
+                     {report.gpaySales.length > 0 && <h4 className="font-semibold mt-2">GPay Sales:</h4>}
                      {report.gpaySales.map((s,i) => <p key={i} className="text-xs pl-2">{getCustomerName(s.customerId)}: {s.cans} cans</p>)}
+                     {report.disconnections && report.disconnections.length > 0 && <h4 className="font-semibold mt-2">Disconnections:</h4>}
+                     {report.disconnections?.map((d,i) => <p key={i} className="text-xs pl-2">{getCustomerName(d.customerId)}: {d.cansReturned} cans returned</p>)}
                 </div>
                 <div>
                      <h3 className="text-lg font-semibold border-b pb-2 mb-2">Payments & Expenses</h3>
@@ -98,6 +102,7 @@ export function ReportInvoice({ report, customers }: ReportInvoiceProps) {
                         <div className="flex justify-between text-red-600"><span>Food Expense:</span><span>-{formatCurrency(report.foodExpense)}</span></div>
                         <div className="flex justify-between text-red-600"><span>Diesel Expense:</span><span>-{formatCurrency(report.dieselExpense)}</span></div>
                         <div className="flex justify-between text-red-600"><span>Commission:</span><span>-{formatCurrency(report.commissionPaid)}</span></div>
+                        <div className="flex justify-between text-red-600"><span>Deposits Returned:</span><span>-{formatCurrency(totalDepositReturned)}</span></div>
                      </div>
                 </div>
             </section>

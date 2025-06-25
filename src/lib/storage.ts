@@ -110,6 +110,24 @@ export const saveReport = async (report: Report): Promise<Report> => {
         }
     }
 
+    // Create transactions for disconnections (deposit returns)
+    if (data.disconnections && data.disconnections.length > 0) {
+        for (const disconnection of data.disconnections) {
+            if (disconnection.depositReturned > 0) {
+                const transactionData: Omit<Transaction, 'id'> = {
+                    date: data.date,
+                    description: `Deposit returned to ${customerMap.get(disconnection.customerId) || 'Unknown Customer'}`,
+                    type: 'expense',
+                    category: 'Other',
+                    amount: disconnection.depositReturned,
+                    customerId: disconnection.customerId,
+                };
+                const newTransactionRef = doc(collection(db, 'transactions'));
+                batch.set(newTransactionRef, transactionData);
+            }
+        }
+    }
+
 
     if (isNew) {
         const reportRef = doc(collection(db, 'reports'));
@@ -171,21 +189,23 @@ export async function calculateCansWithCustomers(): Promise<number> {
     try {
         const reports = await getReports();
         
-        const totalCreditCans = reports.reduce((sum, report) => {
+        // Cans that go to customers (credit or gpay)
+        const totalCansOut = reports.reduce((sum, report) => {
             const creditCans = Array.isArray(report.creditSales) ? report.creditSales.reduce((acc, sale) => acc + sale.cans, 0) : 0;
-            return sum + creditCans;
+            const gpayCans = Array.isArray(report.gpaySales) ? report.gpaySales.reduce((acc, sale) => acc + sale.cans, 0) : 0;
+            return sum + creditCans + gpayCans;
         }, 0);
 
-        // We'll use the legacy creditReturns field if it exists for old data to account for returned cans.
+        // Cans that are returned by customers
         const totalReturnedCans = reports.reduce((sum, report) => {
-            const returnedCans = Array.isArray(report.creditReturns) ? report.creditReturns.reduce((acc, cr) => acc + cr.cans, 0) : 0;
-            return sum + returnedCans;
+            const legacyReturned = Array.isArray(report.creditReturns) ? report.creditReturns.reduce((acc, cr) => acc + cr.cans, 0) : 0;
+            const newReturned = Array.isArray(report.disconnections) ? report.disconnections.reduce((acc, d) => acc + d.cansReturned, 0) : 0;
+            return sum + legacyReturned + newReturned;
         }, 0);
         
-        // This is a rough estimation based on sales vs returns logged in reports.
+        // This is an estimation based on sales vs returns logged in reports.
         // A customer-centric inventory would be more accurate.
-        // Payments (transactions) do not affect physical can count.
-        return totalCreditCans - totalReturnedCans;
+        return totalCansOut - totalReturnedCans;
 
     } catch (error) {
         console.error("Failed to calculate cans with customers:", error);

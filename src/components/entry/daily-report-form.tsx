@@ -66,6 +66,11 @@ const reportFormSchema = z.object({
       customerId: z.string().min(1, "Customer is required"),
       amount: z.coerce.number().min(0, "Amount cannot be negative"),
   })).optional(),
+  disconnections: z.array(z.object({
+      customerId: z.string().min(1, "Customer is required"),
+      cansReturned: z.coerce.number().min(0, "Cans returned cannot be negative"),
+      depositReturned: z.coerce.number().min(0, "Deposit returned cannot be negative"),
+  })).optional(),
   foodExpense: z.coerce.number().min(0, "Food expense cannot be negative.").optional().default(0),
   dieselExpense: z.coerce.number().min(0, "Diesel expense cannot be negative.").optional().default(0),
   commissionPaid: z.coerce.number().min(0, "Commission cannot be negative.").optional().default(0),
@@ -79,7 +84,7 @@ type DailyReportFormProps = {
     onSuccess?: () => void;
 }
 
-type ArrayName = 'creditSales' | 'gpaySales' | 'creditPayments' | 'newConnections';
+type ArrayName = 'creditSales' | 'gpaySales' | 'creditPayments' | 'newConnections' | 'disconnections';
 
 const CustomerSelector = ({
   form,
@@ -125,7 +130,7 @@ const CustomerSelector = ({
             <PopoverContent className="w-full p-0">
               <Command
                 filter={(value, search) => {
-                  const customer = customers.find((c) => c.id === value);
+                  const customer = customers.find((c) => c.id.toLowerCase() === value.toLowerCase());
                   if (customer && customer.name.toLowerCase().includes(search.toLowerCase())) {
                     return 1;
                   }
@@ -152,7 +157,7 @@ const CustomerSelector = ({
                         value={customer.id}
                         key={customer.id}
                         onSelect={(currentValue) => {
-                          form.setValue(`${arrayName}.${index}.customerId`, currentValue, { shouldValidate: true });
+                          form.setValue(`${arrayName}.${index}.customerId`, currentValue === field.value ? "" : currentValue, { shouldValidate: true });
                           setOpen(false);
                         }}
                       >
@@ -217,6 +222,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     ...initialData,
     creditPayments: initialData.creditPayments || [],
     newConnections: initialData.newConnections || [],
+    disconnections: initialData.disconnections || [],
     date: new Date(initialData.date),
   } : {
       date: new Date(),
@@ -228,6 +234,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
       gpaySales: [],
       creditPayments: [],
       newConnections: [],
+      disconnections: [],
       foodExpense: 0,
       dieselExpense: 0,
       commissionPaid: 0,
@@ -245,7 +252,8 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     "dieselExpense",
     "commissionPaid",
     "creditPayments",
-    "newConnections"
+    "newConnections",
+    "disconnections"
   ]);
 
   useEffect(() => {
@@ -257,7 +265,8 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     const cashFromNewConnections = (watchedFieldValues.newConnections || []).reduce((sum: number, p: any) => sum + (p.amount || 0), 0);
     const totalCashIn = cashFromSales + cashFromPaymentsValue + cashFromNewConnections;
 
-    const totalExpenses = (watchedFieldValues.foodExpense || 0) + (watchedFieldValues.dieselExpense || 0) + (watchedFieldValues.commissionPaid || 0);
+    const cashForDisconnections = (watchedFieldValues.disconnections || []).reduce((sum: number, d: any) => sum + (d.depositReturned || 0), 0);
+    const totalExpenses = (watchedFieldValues.foodExpense || 0) + (watchedFieldValues.dieselExpense || 0) + (watchedFieldValues.commissionPaid || 0) + cashForDisconnections;
 
     const calculatedBalance = totalCashIn - totalExpenses;
     const newBalance = parseFloat(calculatedBalance.toFixed(2));
@@ -282,6 +291,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
             ...initialData,
             creditPayments: initialData.creditPayments || [],
             newConnections: initialData.newConnections || [],
+            disconnections: initialData.disconnections || [],
             date: new Date(initialData.date),
         });
         setIsBalanceManuallySet(true);
@@ -306,6 +316,11 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
   const { fields: newConnectionFields, append: appendNewConnection, remove: removeNewConnection } = useFieldArray({
     control: form.control,
     name: "newConnections",
+  });
+
+  const { fields: disconnectionFields, append: appendDisconnection, remove: removeDisconnection } = useFieldArray({
+    control: form.control,
+    name: "disconnections",
   });
 
   async function onSubmit(data: ReportFormValues) {
@@ -638,6 +653,59 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                   onClick={() => appendNewConnection({ customerId: '', amount: 0 })}
                 >
                   <PlusCircle className="mr-2 h-4 w-4" /> Add New Connection
+                </Button>
+              </div>
+              <Separator />
+              <div>
+                <h3 className="text-lg font-medium">Disconnections</h3>
+                {disconnectionFields.map((field, index) => (
+                   <div key={field.id} className="grid grid-cols-1 md:grid-cols-[1fr_auto_auto_auto] gap-x-2 gap-y-4 md:items-end mt-2 p-3 border rounded-md">
+                    <CustomerSelector
+                      form={form}
+                      arrayName="disconnections"
+                      index={index}
+                      customers={customers}
+                      onAddNewCustomer={() => handleAddNewCustomer("disconnections", index)}
+                    />
+                    <FormField
+                      control={form.control}
+                      name={`disconnections.${index}.cansReturned`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Cans Returned</FormLabel>
+                          <FormControl>
+                            <Input type="number" placeholder="Cans" {...field} className="w-full md:w-24"/>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                     <FormField
+                      control={form.control}
+                      name={`disconnections.${index}.depositReturned`}
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Deposit Paid (₹)</FormLabel>
+                          <FormControl>
+                            <Input type="number" placeholder="Amount" {...field} className="w-full md:w-24"/>
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button type="button" variant="ghost" size="icon" onClick={() => removeDisconnection(index)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => appendDisconnection({ customerId: '', cansReturned: 0, depositReturned: 0 })}
+                >
+                  <PlusCircle className="mr-2 h-4 w-4" /> Add Disconnection
                 </Button>
               </div>
             </CardContent>

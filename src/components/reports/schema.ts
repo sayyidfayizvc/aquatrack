@@ -42,6 +42,11 @@ export const reportSchema = z.object({
       customerId: z.string(),
       cans: z.number(),
   })).optional(), // Keep for backwards compatibility if needed, but new logic uses creditPayments
+  disconnections: z.array(z.object({
+      customerId: z.string().min(1, "Customer is required"),
+      cansReturned: z.coerce.number().min(0, "Cans returned cannot be negative"),
+      depositReturned: z.coerce.number().min(0, "Deposit returned cannot be negative"),
+  })).optional(),
 });
 
 

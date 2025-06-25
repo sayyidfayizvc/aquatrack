@@ -107,6 +107,16 @@ export function ReportDetails({ report, customers }: ReportDetailsProps) {
                                 </div>
                             ))
                         ) : <p className="text-muted-foreground">No new connections recorded.</p>}
+                        <Separator />
+                        <h4 className="font-semibold pt-2">Disconnections</h4>
+                        {report.disconnections && report.disconnections.length > 0 ? (
+                            report.disconnections.map((d, i) => (
+                                <div key={i} className="flex justify-between">
+                                    <span>{getCustomerName(d.customerId)}:</span> 
+                                    <span>{d.cansReturned} cans, {formatCurrency(d.depositReturned)} paid</span>
+                                </div>
+                            ))
+                        ) : <p className="text-muted-foreground">No disconnections recorded.</p>}
                     </CardContent>
                 </Card>
             </div>
