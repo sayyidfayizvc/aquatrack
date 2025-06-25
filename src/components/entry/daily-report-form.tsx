@@ -88,7 +88,7 @@ const CustomerSelector = ({
   customers,
   onAddNewCustomer,
 }: {
-  form: any; // F
+  form: any;
   arrayName: ArrayName;
   index: number;
   customers: Customer[];
@@ -143,9 +143,8 @@ const CustomerSelector = ({
                       <CommandItem
                         value={customer.id}
                         key={customer.id}
-                        keywords={[customer.name]}
                         onSelect={(currentValue) => {
-                          form.setValue(`${arrayName}.${index}.customerId` as any, currentValue === field.value ? "" : currentValue, { shouldValidate: true });
+                          form.setValue(`${arrayName}.${index}.customerId`, currentValue, { shouldValidate: true });
                           setOpen(false);
                         }}
                       >
@@ -263,7 +262,6 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
         }
     }
   }, [
-      ...watchedFields,
       watchedFieldValues, 
       avgPrice, 
       form, 
