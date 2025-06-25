@@ -11,6 +11,7 @@ import {
   Trash2,
   ChevronsUpDown,
   Check,
+  Search,
 } from "lucide-react";
 import {
   Form,
@@ -32,7 +33,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
@@ -212,6 +213,7 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
 
   const CustomerCombobox = ({ field, form, fieldName }: { field: any; form: any; fieldName: string }) => {
     const [open, setOpen] = useState(false);
+    const [searchValue, setSearchValue] = useState("");
     
     const selectedCustomer = customers.find(c => c.id === field.value);
 
@@ -220,6 +222,18 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
         setIsAddCustomerDialogOpen(true);
         setOpen(false);
     };
+
+    const filteredCustomers = searchValue
+        ? customers.filter(customer =>
+            customer.name.toLowerCase().includes(searchValue.toLowerCase())
+          )
+        : customers;
+
+    useEffect(() => {
+        if (!open) {
+            setSearchValue("");
+        }
+    }, [open]);
 
     return (
       <Popover open={open} onOpenChange={setOpen}>
@@ -231,23 +245,13 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
               aria-expanded={open}
               className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
             >
-              {selectedCustomer ? selectedCustomer.name : "Select a customer"}
+              <span className="truncate">{selectedCustomer ? selectedCustomer.name : "Select a customer"}</span>
               <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
             </Button>
           </FormControl>
         </PopoverTrigger>
         <PopoverContent className="w-[300px] p-0">
-          <Command
-            filter={(value, search) => {
-                const customer = customers.find(c => c.id === value)
-                if (customer && customer.name.toLowerCase().includes(search.toLowerCase())) {
-                    return 1
-                }
-                return 0
-            }}
-          >
-            <CommandInput placeholder="Search customer..." />
-            
+          <div>
             <div className="p-1 border-b">
                  <Button
                     type="button"
@@ -259,31 +263,41 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
                     Add New Customer
                 </Button>
             </div>
-            
-            <CommandList>
-              <CommandEmpty>No customer found.</CommandEmpty>
-              <CommandGroup>
-                {customers.map((customer) => (
-                  <CommandItem
-                    key={customer.id}
-                    value={customer.id}
-                    onSelect={() => {
-                      form.setValue(fieldName, customer.id);
-                      setOpen(false);
-                    }}
-                  >
-                    <Check
-                      className={cn(
-                        "mr-2 h-4 w-4",
-                        field.value === customer.id ? "opacity-100" : "opacity-0"
-                      )}
-                    />
-                    {customer.name}
-                  </CommandItem>
+            <div className="flex items-center border-b px-3">
+              <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
+              <Input
+                placeholder="Search customer..."
+                value={searchValue}
+                onChange={(e) => setSearchValue(e.target.value)}
+                className="flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none border-0 shadow-none focus-visible:ring-0"
+              />
+            </div>
+            <ScrollArea className="h-[200px]">
+                {filteredCustomers.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No customer found.</p>}
+                <div className="p-1">
+                {filteredCustomers.map((customer) => (
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        key={customer.id}
+                        className="w-full justify-start font-normal h-auto py-2 text-left"
+                        onClick={() => {
+                            form.setValue(fieldName, customer.id);
+                            setOpen(false);
+                        }}
+                    >
+                        <Check
+                            className={cn(
+                                "mr-2 h-4 w-4 shrink-0",
+                                field.value === customer.id ? "opacity-100" : "opacity-0"
+                            )}
+                        />
+                        {customer.name}
+                    </Button>
                 ))}
-              </CommandGroup>
-            </CommandList>
-          </Command>
+                </div>
+            </ScrollArea>
+          </div>
         </PopoverContent>
       </Popover>
     );
