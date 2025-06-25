@@ -104,7 +104,7 @@ export function FinancialsDashboard() {
             .reduce((acc, t) => acc + t.amount, 0);
         
         const totalExpense = transactions
-            .filter(t => t.type === 'expense')
+            .filter(t => t.type === 'expense' && t.category !== 'Manual Credit')
             .reduce((acc, t) => acc + t.amount, 0);
 
         const food = transactions
