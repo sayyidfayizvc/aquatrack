@@ -32,7 +32,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
@@ -210,86 +210,64 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
     }
   };
 
-  const CustomerCombobox = ({ field, form, fieldName }: { field: any, form: any, fieldName: string }) => {
+  const CustomerCombobox = ({ field, form, fieldName }: { field: any; form: any; fieldName: string }) => {
     const [open, setOpen] = useState(false);
-    
+    const selectedCustomerName = customers.find(c => c.id === field.value)?.name;
+
     return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <FormControl>
-          <Button
-            variant="outline"
-            role="combobox"
-            aria-expanded={open}
-            className={cn(
-              "w-full justify-between",
-              !field.value && "text-muted-foreground"
-            )}
-          >
-            {field.value
-              ? customers.find(
-                  (c) => c.id === field.value
-                )?.name
-              : "Select a customer"}
-            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-          </Button>
-        </FormControl>
-      </PopoverTrigger>
-      <PopoverContent className="w-[300px] p-0">
-        <Command
-            filter={(value, search) => {
-                const customer = customers.find(c => c.id === value);
-                if (customer) {
-                    return customer.name.toLowerCase().includes(search.toLowerCase()) ? 1 : 0;
-                }
-                // Always show 'Add New Customer'
-                if (value === 'add-new-customer') return 1;
-                return 0;
-            }}
-        >
-          <CommandInput placeholder="Search customer..." />
-          <CommandList>
-            <CommandEmpty>No customer found.</CommandEmpty>
-            <CommandGroup>
-                <CommandItem
-                    value="add-new-customer"
-                    onSelect={() => {
-                        setNewCustomerTargetField(fieldName);
-                        setIsAddCustomerDialogOpen(true);
-                        setOpen(false);
-                    }}
+        <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+                <FormControl>
+                    <Button
+                        variant="outline"
+                        role="combobox"
+                        aria-expanded={open}
+                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
                     >
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    <span className="font-medium text-primary">Add New Customer</span>
-                </CommandItem>
-            </CommandGroup>
-            <CommandGroup>
-              {customers.map((c) => (
-                <CommandItem
-                  value={c.id}
-                  key={c.id}
-                  onSelect={(currentValue) => {
-                    form.setValue(fieldName, currentValue);
-                    setOpen(false);
-                  }}
-                >
-                  <Check
-                    className={cn(
-                      "mr-2 h-4 w-4",
-                      c.id === field.value
-                        ? "opacity-100"
-                        : "opacity-0"
-                    )}
-                  />
-                  {c.name}
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  )};
+                        {field.value && selectedCustomerName ? selectedCustomerName : "Select a customer"}
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                </FormControl>
+            </PopoverTrigger>
+            <PopoverContent className="w-[300px] p-0">
+                <Command>
+                    <CommandInput placeholder="Search customer..." />
+                    <CommandList>
+                        <CommandEmpty>No customer found.</CommandEmpty>
+                        <CommandGroup>
+                            <CommandItem
+                                onSelect={() => {
+                                    setNewCustomerTargetField(fieldName);
+                                    setIsAddCustomerDialogOpen(true);
+                                    setOpen(false);
+                                }}
+                            >
+                                <PlusCircle className="mr-2 h-4 w-4" />
+                                <span className="font-medium text-primary">Add New Customer</span>
+                            </CommandItem>
+                        </CommandGroup>
+                        <CommandSeparator />
+                        <CommandGroup heading="Customers">
+                            {customers.map((c) => (
+                                <CommandItem
+                                    value={c.name}
+                                    key={c.id}
+                                    onSelect={() => {
+                                        form.setValue(fieldName, c.id);
+                                        setOpen(false);
+                                    }}
+                                >
+                                    <Check className={cn("mr-2 h-4 w-4", c.id === field.value ? "opacity-100" : "opacity-0")} />
+                                    {c.name}
+                                </CommandItem>
+                            ))}
+                        </CommandGroup>
+                    </CommandList>
+                </Command>
+            </PopoverContent>
+        </Popover>
+    );
+};
 
   return (
     <>
