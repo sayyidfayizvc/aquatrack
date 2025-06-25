@@ -67,7 +67,7 @@ const reportFormSchema = z.object({
       amount: z.coerce.number().min(0, "Amount cannot be negative"),
   })).optional(),
   disconnections: z.array(z.object({
-      customerId: z.string().min(1, "Customer is required"),
+      customerId: z.string(),
       cansReturned: z.coerce.number().min(0, "Cans returned cannot be negative"),
       depositReturned: z.coerce.number().min(0, "Deposit returned cannot be negative"),
   })).optional(),
