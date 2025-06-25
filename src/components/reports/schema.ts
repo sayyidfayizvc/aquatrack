@@ -23,6 +23,39 @@ const reportDatePreprocessor = (arg: any) => {
 // This preprocessor handles cases where a field that should be an array is null or undefined.
 const emptyArrayPreprocessor = (val: unknown) => val ?? [];
 
+// Schema for a single credit/gpay sale item
+const saleItemSchema = z.object({
+  customerId: z.string(),
+  cans: z.coerce.number().catch(0),
+});
+
+// Schema for a single payment/connection item
+const paymentItemSchema = z.object({
+  customerId: z.string(),
+  amount: z.coerce.number().catch(0),
+});
+
+// Schema for a disconnection item
+const disconnectionItemSchema = z.object({
+  customerId: z.string().optional(),
+  cansReturned: z.coerce.number().catch(0),
+  depositReturned: z.coerce.number().catch(0),
+});
+
+// A robust array parser that safely parses each element and filters out invalid ones
+const safeArrayParser = <T extends z.ZodTypeAny>(schema: T) => {
+  return z.preprocess(
+    emptyArrayPreprocessor,
+    z.array(z.any()).transform(items =>
+      items
+        .map(item => schema.safeParse(item))
+        .filter((result): result is z.SafeParseSuccess<z.infer<T>> => result.success)
+        .map(result => result.data)
+    )
+  );
+};
+
+
 // This schema is designed for READING data and is very lenient.
 // It uses .catch() and .default() to handle malformed or missing data from any source,
 // preventing the app from crashing.
@@ -40,36 +73,17 @@ export const reportSchema = z.object({
   dieselExpense: z.coerce.number().optional().default(0),
   commissionPaid: z.coerce.number().optional().default(0),
 
-  creditSales: z.preprocess(emptyArrayPreprocessor, z.array(z.object({
-      customerId: z.string(),
-      cans: z.coerce.number().catch(0),
-  }))),
-
-  gpaySales: z.preprocess(emptyArrayPreprocessor, z.array(z.object({
-      customerId: z.string(),
-      cans: z.coerce.number().catch(0),
-  }))),
-
-  creditPayments: z.preprocess(emptyArrayPreprocessor, z.array(z.object({
-      customerId: z.string(),
-      amount: z.coerce.number().catch(0),
-  }))),
-
-  newConnections: z.preprocess(emptyArrayPreprocessor, z.array(z.object({
-      customerId: z.string(),
-      amount: z.coerce.number().catch(0),
-  }))),
-
-  creditReturns: z.preprocess(emptyArrayPreprocessor, z.array(z.object({
-      customerId: z.string(),
-      cans: z.coerce.number().catch(0),
-  }))),
+  creditSales: safeArrayParser(saleItemSchema),
+  gpaySales: safeArrayParser(saleItemSchema),
+  creditPayments: safeArrayParser(paymentItemSchema),
+  newConnections: safeArrayParser(paymentItemSchema),
   
-  disconnections: z.preprocess(emptyArrayPreprocessor, z.array(z.object({
-      customerId: z.string().optional(),
-      cansReturned: z.coerce.number().catch(0),
-      depositReturned: z.coerce.number().catch(0),
-  }))),
+  creditReturns: safeArrayParser(z.object({
+      customerId: z.string(),
+      cans: z.coerce.number().catch(0),
+  })),
+  
+  disconnections: safeArrayParser(disconnectionItemSchema),
 });
 
 
