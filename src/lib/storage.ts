@@ -87,6 +87,7 @@ export const saveReport = async (report: Report): Promise<Report> => {
     const batch = writeBatch(db);
     const customers = await getCustomers();
     const customerMap = new Map(customers.map(c => [c.id, c.name]));
+    const avgPrice = customers.length > 0 ? customers.reduce((sum, c) => sum + c.pricePerCan, 0) / customers.length : 70;
     
     // Determine Report ID ahead of time to link transactions
     const reportRef = isNew ? doc(collection(db, 'reports')) : doc(db, 'reports', id);
@@ -100,32 +101,35 @@ export const saveReport = async (report: Report): Promise<Report> => {
             batch.delete(doc.ref);
         });
     }
+    
+    const reportDate = new Date(data.date + 'T00:00:00');
 
     // --- Regenerate all transactions linked to this report ---
 
-    // Credit Payments
+    // Credit Payments -> Income
     if (data.creditPayments && data.creditPayments.length > 0) {
         for (const payment of data.creditPayments) {
-            const transactionData: Omit<Transaction, 'id'> = {
-                date: new Date(data.date + 'T00:00:00'),
-                description: `Credit payment from ${customerMap.get(payment.customerId) || 'Unknown Customer'} via daily report`,
-                type: 'income',
-                category: 'Credit Payment',
-                amount: payment.amount,
-                customerId: payment.customerId,
-                reportId: finalReportId,
-            };
-            const newTransactionRef = doc(collection(db, 'transactions'));
-            batch.set(newTransactionRef, transactionData);
+            if (payment.amount > 0) {
+                 const transactionData: Omit<Transaction, 'id'> = {
+                    date: reportDate,
+                    description: `Credit payment from ${customerMap.get(payment.customerId) || 'Unknown Customer'} via daily report`,
+                    type: 'income',
+                    category: 'Credit Payment',
+                    amount: payment.amount,
+                    customerId: payment.customerId,
+                    reportId: finalReportId,
+                };
+                batch.set(doc(collection(db, 'transactions')), transactionData);
+            }
         }
     }
     
-    // New Connection Fees
+    // New Connection Fees -> Income
     if (data.newConnections && data.newConnections.length > 0) {
         for (const connection of data.newConnections) {
             if (connection.amount > 0) {
                 const transactionData: Omit<Transaction, 'id'> = {
-                    date: new Date(data.date + 'T00:00:00'),
+                    date: reportDate,
                     description: `New connection fee from ${customerMap.get(connection.customerId) || 'Unknown Customer'}`,
                     type: 'income',
                     category: 'New Connection Fee',
@@ -133,8 +137,7 @@ export const saveReport = async (report: Report): Promise<Report> => {
                     customerId: connection.customerId,
                     reportId: finalReportId,
                 };
-                const newTransactionRef = doc(collection(db, 'transactions'));
-                batch.set(newTransactionRef, transactionData);
+                batch.set(doc(collection(db, 'transactions')), transactionData);
             }
         }
     }
@@ -144,7 +147,7 @@ export const saveReport = async (report: Report): Promise<Report> => {
         for (const disconnection of data.disconnections) {
             if (disconnection.depositReturned > 0) {
                 const transactionData: Omit<Transaction, 'id'> = {
-                    date: new Date(data.date + 'T00:00:00'),
+                    date: reportDate,
                     description: `Deposit returned to ${customerMap.get(disconnection.customerId) || 'Unknown Customer'}`,
                     type: 'expense',
                     category: 'Other',
@@ -152,24 +155,64 @@ export const saveReport = async (report: Report): Promise<Report> => {
                     customerId: disconnection.customerId,
                     reportId: finalReportId,
                 };
-                const newTransactionRef = doc(collection(db, 'transactions'));
-                batch.set(newTransactionRef, transactionData);
+                batch.set(doc(collection(db, 'transactions')), transactionData);
             }
         }
     }
+    
+    // Cash Sales -> Income
+    if (data.cashSaleCans > 0) {
+        const cashSaleRevenue = data.cashSaleCans * avgPrice;
+        if (cashSaleRevenue > 0) {
+            const transactionData: Omit<Transaction, 'id'> = {
+                date: reportDate,
+                description: `Cash sales from daily report: ${data.salesmanName}`,
+                type: 'income',
+                category: 'Sales Revenue',
+                amount: cashSaleRevenue,
+                reportId: finalReportId,
+            };
+            batch.set(doc(collection(db, 'transactions')), transactionData);
+        }
+    }
 
-    // Report's cash balance -> Income
-    if (data.balanceCashReturned > 0) {
+    // Food Expense -> Expense
+    if (data.foodExpense > 0) {
         const transactionData: Omit<Transaction, 'id'> = {
-            date: new Date(data.date + 'T00:00:00'),
-            description: `Cash from daily report: ${data.salesmanName}`,
-            type: 'income',
-            category: 'Sales Revenue',
-            amount: data.balanceCashReturned,
+            date: reportDate,
+            description: `Food expense from daily report: ${data.salesmanName}`,
+            type: 'expense',
+            category: 'Food Expense',
+            amount: data.foodExpense,
             reportId: finalReportId,
         };
-        const newTransactionRef = doc(collection(db, 'transactions'));
-        batch.set(newTransactionRef, transactionData);
+        batch.set(doc(collection(db, 'transactions')), transactionData);
+    }
+    
+    // Diesel Expense -> Expense
+    if (data.dieselExpense > 0) {
+        const transactionData: Omit<Transaction, 'id'> = {
+            date: reportDate,
+            description: `Diesel expense from daily report: ${data.salesmanName}`,
+            type: 'expense',
+            category: 'Diesel Expense',
+            amount: data.dieselExpense,
+            reportId: finalReportId,
+        };
+        batch.set(doc(collection(db, 'transactions')), transactionData);
+    }
+
+    // Commission Paid -> Expense
+    if (data.commissionPaid > 0) {
+        const transactionData: Omit<Transaction, 'id'> = {
+            date: reportDate,
+            description: `Commission paid from daily report: ${data.salesmanName}`,
+            type: 'expense',
+            category: 'Commission',
+            amount: data.commissionPaid,
+            reportId: finalReportId,
+        };
+        batch.set(doc(collection(db, 'transactions')), transactionData);
     }
 
     // --- Save the report itself ---

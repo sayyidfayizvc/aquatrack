@@ -251,33 +251,29 @@ export function DailyReportForm({ initialData, onSuccess }: DailyReportFormProps
 
   useEffect(() => {
     if (isBalanceManuallySet || form.formState.isSubmitting) return;
-    
-    // The user has indicated that GPay revenue is part of the cash sales figure entered,
-    // so we no longer add it separately to the cash-on-hand calculation.
 
-    const cashFromSales = (cashSaleCans || 0) * avgPrice;
-    
-    const cashFromPaymentsValue = (creditPayments || []).reduce((sum, p) => sum + (p.amount || 0), 0);
-    const cashFromNewConnections = (newConnections || []).reduce((sum, p) => sum + (p.amount || 0), 0);
-    
+    const getNum = (val: any) => Number(val) || 0;
+
+    const cashFromSales = getNum(cashSaleCans) * avgPrice;
+    const cashFromPaymentsValue = (creditPayments || []).reduce((sum, p) => sum + getNum(p.amount), 0);
+    const cashFromNewConnections = (newConnections || []).reduce((sum, p) => sum + getNum(p.amount), 0);
     const totalCashIn = cashFromSales + cashFromPaymentsValue + cashFromNewConnections;
 
-    const cashForDisconnections = (disconnections || []).reduce((sum, d) => sum + (d.depositReturned || 0), 0);
-    const totalExpenses = (foodExpense || 0) + (dieselExpense || 0) + (commissionPaid || 0) + cashForDisconnections;
+    const cashForDisconnections = (disconnections || []).reduce((sum, d) => sum + getNum(d.depositReturned), 0);
+    const totalExpenses = getNum(foodExpense) + getNum(dieselExpense) + getNum(commissionPaid) + cashForDisconnections;
 
     const calculatedBalance = totalCashIn - totalExpenses;
     const newBalance = parseFloat(calculatedBalance.toFixed(2));
     
     if (!isNaN(newBalance)) {
         const currentBalance = form.getValues("balanceCashReturned");
-        if (newBalance !== currentBalance) {
+        if (Math.abs(newBalance - getNum(currentBalance)) > 0.001) {
             form.setValue("balanceCashReturned", newBalance, { shouldValidate: true });
         }
     }
   }, [
       cashSaleCans, foodExpense, dieselExpense, commissionPaid, creditPayments, newConnections, disconnections,
-      avgPrice, 
-      customers,
+      avgPrice,
       form, 
       isBalanceManuallySet
   ]);
