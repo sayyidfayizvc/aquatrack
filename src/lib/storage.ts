@@ -435,6 +435,20 @@ export const getExpenseCategories = async (): Promise<string[]> => {
     }
 };
 
+export const addExpenseCategory = async (name: string): Promise<void> => {
+    const trimmedName = name.trim();
+    if (!trimmedName) return;
+
+    const q = query(collection(db, "expenseCategories"), where("name", "==", trimmedName));
+    const querySnapshot = await getDocs(q);
+    if (!querySnapshot.empty) {
+        console.warn(`Category "${trimmedName}" already exists.`);
+        return;
+    }
+    
+    await addDoc(collection(db, 'expenseCategories'), { name: trimmedName });
+};
+
 // --- Journey Summary Functions ---
 export const getJourneySummaries = (): Promise<JourneySummary[]> => getCollection('journeySummaries', journeySummarySchema);
 
