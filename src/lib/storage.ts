@@ -88,9 +88,9 @@ export const saveCustomer = (customer: Customer): Promise<Customer> => saveDocum
 export const deleteCustomer = (id: string): Promise<void> => deleteDocument('customers', id);
 
 // --- User Management Functions ---
-export const getUsers = (): Promise<UserData[]> => getCollection('users', userSchema);
-export const saveUser = (user: UserData): Promise<UserData> => saveDocument('users', user, 'USER_NEW');
-export const deleteUser = (id: string): Promise<void> => deleteDocument('users', id);
+export const getUsers = (): Promise<UserData[]> => getCollection('salesman', userSchema);
+export const saveUser = (user: UserData): Promise<UserData> => saveDocument('salesman', user, 'USER_NEW');
+export const deleteUser = (id: string): Promise<void> => deleteDocument('salesman', id);
 
 
 // --- Report Functions ---
@@ -478,7 +478,7 @@ export async function calculateCansWithCustomers(): Promise<number> {
 
 // --- Data Management Functions ---
 export const clearAllData = async (): Promise<void> => {
-    const collectionsToDelete = ['customers', 'reports', 'transactions', 'areas', 'itemPurchases', 'refillHistory', 'journeySummaries', 'users'];
+    const collectionsToDelete = ['customers', 'reports', 'transactions', 'areas', 'itemPurchases', 'refillHistory', 'journeySummaries', 'salesman'];
     const batch = writeBatch(db);
 
     for (const collectionName of collectionsToDelete) {
