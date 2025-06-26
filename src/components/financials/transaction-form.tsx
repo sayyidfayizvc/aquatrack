@@ -25,7 +25,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { transactionCategories, type Transaction } from "./schema";
+import { type Transaction } from "./schema";
 import { type Customer } from "@/components/customers/schema";
 import { getCustomers, getExpenseCategories, addExpenseCategory } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
@@ -55,7 +55,7 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
     const isEditMode = !!initialData;
     const [customers, setCustomers] = useState<Customer[]>([]);
     const { toast } = useToast();
-    const [availableCategories, setAvailableCategories] = useState<string[]>([...transactionCategories]);
+    const [availableCategories, setAvailableCategories] = useState<string[]>([]);
     const [isAddCategoryOpen, setIsAddCategoryOpen] = useState(false);
     const [newCategory, setNewCategory] = useState("");
 
@@ -66,9 +66,7 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
                 getExpenseCategories()
             ]);
             setCustomers(customerData.filter(c => c.active));
-
-            const all = Array.from(new Set([...transactionCategories, ...dynamicCategories]));
-            setAvailableCategories(all.sort());
+            setAvailableCategories(dynamicCategories);
 
         } catch (error) {
             toast({ title: "Error", description: "Could not load form data.", variant: "destructive" });

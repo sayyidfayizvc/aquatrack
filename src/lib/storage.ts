@@ -6,7 +6,7 @@ import { format } from 'date-fns';
 
 import { type Customer, customerSchema } from "@/components/customers/schema";
 import { type Report, reportSchema } from "@/components/reports/schema";
-import { type Transaction, transactionSchema } from "@/components/financials/schema";
+import { type Transaction, transactionSchema, transactionCategories } from "@/components/financials/schema";
 import { 
     type InventoryState,
     inventoryStateSchema,
@@ -427,11 +427,31 @@ export const addArea = async (name: string): Promise<{ name: string }> => {
 const expenseCategorySchema = z.object({ name: z.string() });
 export const getExpenseCategories = async (): Promise<string[]> => {
     try {
-        const categories = await getCollection('expenseCategories', expenseCategorySchema);
-        return categories.map(c => c.name).sort();
+        const categoriesSnapshot = await getDocs(collection(db, 'expenseCategories'));
+        const existingCategories = categoriesSnapshot.docs.map(doc => doc.data().name as string);
+        
+        const defaultCategories = transactionCategories;
+        
+        const missingCategories = defaultCategories.filter(
+            defaultCat => !existingCategories.includes(defaultCat)
+        );
+
+        if (missingCategories.length > 0) {
+            const batch = writeBatch(db);
+            missingCategories.forEach(catName => {
+                const docRef = doc(collection(db, 'expenseCategories'));
+                batch.set(docRef, { name: catName });
+            });
+            await batch.commit();
+        }
+
+        const allCategories = Array.from(new Set([...existingCategories, ...defaultCategories]));
+        
+        return allCategories.sort();
+
     } catch (error) {
-        console.error("Failed to fetch expense categories:", error);
-        return []; // Return an empty array on error
+        console.error("Failed to get or seed expense categories:", error);
+        return [...transactionCategories].sort();
     }
 };
 
