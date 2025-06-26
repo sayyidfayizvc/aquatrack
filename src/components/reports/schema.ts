@@ -20,8 +20,8 @@ const reportDatePreprocessor = (arg: any) => {
     return arg;
 };
 
-// This preprocessor handles cases where a field that should be an array is null or undefined.
-const emptyArrayPreprocessor = (val: unknown) => val ?? [];
+// This preprocessor handles cases where a field that should be an array is not an array (e.g. null or undefined).
+const emptyArrayPreprocessor = (val: unknown) => Array.isArray(val) ? val : [];
 
 // Schema for a single credit/gpay sale item
 const saleItemSchema = z.object({
