@@ -15,6 +15,7 @@ import {
     type RefillEntry,
     refillEntrySchema,
 } from "@/lib/inventory";
+import { type JourneySummary, journeySummarySchema } from "@/components/journey-summary/schema";
 
 // --- Generic Firestore Functions ---
 
@@ -397,6 +398,10 @@ export const addArea = async (name: string): Promise<{ name: string }> => {
     return newArea;
 };
 
+// --- Journey Summary Functions ---
+export const getJourneySummaries = (): Promise<JourneySummary[]> => getCollection('journeySummaries', journeySummarySchema);
+
+
 // --- Inventory Functions ---
 export const getInventoryState = async (): Promise<InventoryState> => {
     const docRef = doc(db, 'state', 'inventory');
@@ -448,7 +453,7 @@ export async function calculateCansWithCustomers(): Promise<number> {
 
 // --- Data Management Functions ---
 export const clearAllData = async (): Promise<void> => {
-    const collectionsToDelete = ['customers', 'reports', 'transactions', 'areas', 'itemPurchases', 'refillHistory'];
+    const collectionsToDelete = ['customers', 'reports', 'transactions', 'areas', 'itemPurchases', 'refillHistory', 'journeySummaries'];
     const batch = writeBatch(db);
 
     for (const collectionName of collectionsToDelete) {
@@ -464,4 +469,3 @@ export const clearAllData = async (): Promise<void> => {
 
     await batch.commit();
 };
-
