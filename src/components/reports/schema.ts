@@ -23,6 +23,14 @@ const reportDatePreprocessor = (arg: any) => {
 // This preprocessor handles cases where a field that should be an array is not an array (e.g. null or undefined).
 const emptyArrayPreprocessor = (val: unknown) => Array.isArray(val) ? val : [];
 
+// This preprocessor handles cases where `submittedBy` is an object { name: string, uid: string }
+const submittedByPreprocessor = (val: unknown) => {
+    if (val && typeof val === 'object' && !Array.isArray(val) && 'name' in val && typeof (val as any).name === 'string') {
+        return (val as { name: string }).name;
+    }
+    return val; // Return original value if it's not the expected object
+};
+
 // Schema for a single credit/gpay sale item
 const saleItemSchema = z.object({
   customerId: z.string(),
@@ -63,7 +71,7 @@ export const reportSchema = z.object({
   id: z.string(),
   date: z.preprocess(reportDatePreprocessor, z.string()).catch(format(new Date(), "yyyy-MM-dd")),
   salesmanName: z.string().catch("Unknown Salesman"),
-  submittedBy: z.string().optional(),
+  submittedBy: z.preprocess(submittedByPreprocessor, z.string().optional()),
   
   cashSaleCans: z.coerce.number().catch(0),
   loadedCans: z.coerce.number().catch(0),
