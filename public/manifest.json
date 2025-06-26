@@ -1,0 +1,23 @@
+{
+  "name": "AquaTrack",
+  "short_name": "AquaTrack",
+  "description": "Daily Sales & Credit Tracker for VCBC Agua",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fff5fc",
+  "theme_color": "#e6007e",
+  "icons": [
+    {
+      "src": "/icons/icon-192x192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512x512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
