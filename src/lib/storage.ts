@@ -23,26 +23,41 @@ async function getCollection<T>(collectionName: string, schema: z.ZodType<T>): P
     const col = collection(db, collectionName);
     const snapshot = await getDocs(col);
     const items = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
-    const result = schema.array().safeParse(items);
-    if (!result.success) {
-        console.error(`Zod validation error in getCollection (${collectionName}):`, result.error.errors);
-        // Even on validation error, return the data that did parse successfully
-        const validItems = items.map(item => schema.safeParse(item)).filter(res => res.success).map(res => (res as any).data);
-        return validItems;
-    }
-    return result.data;
+    
+    const validItems: T[] = [];
+    items.forEach(item => {
+        const result = schema.safeParse(item);
+        if (result.success) {
+            validItems.push(result.data);
+        } else {
+            console.warn(`Zod validation failed for an item in '${collectionName}' and it was skipped:`, {
+                documentId: (item as any).id,
+                errors: result.error.flatten().fieldErrors,
+            });
+        }
+    });
+
+    return validItems;
 }
 
 async function getCollectionWithQuery<T>(q: Query, schema: z.ZodType<T>): Promise<T[]> {
     const snapshot = await getDocs(q);
     const items = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
-    const result = schema.array().safeParse(items);
-    if (!result.success) {
-        console.error("Zod validation error in getCollectionWithQuery:", result.error.errors);
-        const validItems = items.map(item => schema.safeParse(item)).filter(res => res.success).map(res => (res as any).data);
-        return validItems;
-    }
-    return result.data;
+    
+    const validItems: T[] = [];
+    items.forEach(item => {
+        const result = schema.safeParse(item);
+        if (result.success) {
+            validItems.push(result.data);
+        } else {
+            console.warn(`Zod validation failed for a queried item and it was skipped:`, {
+                documentId: (item as any).id,
+                errors: result.error.flatten().fieldErrors
+            });
+        }
+    });
+
+    return validItems;
 }
 
 
