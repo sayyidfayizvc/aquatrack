@@ -63,6 +63,7 @@ export const reportSchema = z.object({
   id: z.string(),
   date: z.preprocess(reportDatePreprocessor, z.string()).catch(format(new Date(), "yyyy-MM-dd")),
   salesmanName: z.string().catch("Unknown Salesman"),
+  submittedBy: z.string().optional(),
   
   cashSaleCans: z.coerce.number().catch(0),
   loadedCans: z.coerce.number().catch(0),

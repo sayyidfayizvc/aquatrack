@@ -42,13 +42,14 @@ export function ReportDetails({ report, customers }: ReportDetailsProps) {
                 <CardHeader>
                     <CardTitle>Summary</CardTitle>
                 </CardHeader>
-                <CardContent className="grid grid-cols-2 gap-4">
+                <CardContent className="grid grid-cols-2 md:grid-cols-3 gap-4">
                     <div><span className="font-semibold">Date:</span> {new Date(report.date + 'T00:00:00').toLocaleDateString()}</div>
                     <div><span className="font-semibold">Salesman:</span> {report.salesmanName}</div>
+                    <div><span className="font-semibold">Submitted By:</span> {report.submittedBy || 'N/A'}</div>
                     <div><span className="font-semibold">Cans Loaded:</span> {report.loadedCans}</div>
                     <div><span className="font-semibold">Empties Returned:</span> {report.emptyCansReturned}</div>
                     <div><span className="font-semibold">Total Cans Sold:</span> {totalCansSold}</div>
-                    <div><span className="font-semibold">Balance Returned:</span> {formatCurrency(report.balanceCashReturned)}</div>
+                    <div className="md:col-span-3"><span className="font-semibold">Balance Returned:</span> {formatCurrency(report.balanceCashReturned)}</div>
                 </CardContent>
             </Card>
 

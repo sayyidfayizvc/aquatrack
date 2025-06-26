@@ -58,6 +58,7 @@ export function ReportInvoice({ report, customers }: ReportInvoiceProps) {
                 <div>
                     <h3 className="text-lg font-semibold border-b pb-2 mb-2">Report Info</h3>
                     <p><strong>Salesman:</strong> {report.salesmanName}</p>
+                    {report.submittedBy && <p><strong>Submitted By:</strong> {report.submittedBy}</p>}
                     <p><strong>Report ID:</strong> {report.id}</p>
                 </div>
                  <div className="text-right bg-gray-100 p-4 rounded-lg">

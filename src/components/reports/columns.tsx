@@ -75,6 +75,11 @@ export const getColumns = ({ onEdit, onDelete, onViewDetails }: GetColumnsProps)
     header: "Salesman",
   },
   {
+    accessorKey: "submittedBy",
+    header: "Submitted By",
+    cell: ({ row }) => row.getValue("submittedBy") || "N/A",
+  },
+  {
     id: "cansSold",
     header: "Total Cans Sold",
     cell: ({ row }) => getTotalCansSold(row.original)
