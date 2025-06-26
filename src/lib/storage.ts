@@ -16,6 +16,7 @@ import {
     refillEntrySchema,
 } from "@/lib/inventory";
 import { type JourneySummary, journeySummarySchema } from "@/components/journey-summary/schema";
+import { type UserData, userSchema } from '@/components/users/schema';
 
 // --- Generic Firestore Functions ---
 
@@ -85,6 +86,12 @@ async function deleteDocument(collectionName: string, id: string): Promise<void>
 export const getCustomers = (): Promise<Customer[]> => getCollection('customers', customerSchema);
 export const saveCustomer = (customer: Customer): Promise<Customer> => saveDocument('customers', customer, 'CUST_NEW');
 export const deleteCustomer = (id: string): Promise<void> => deleteDocument('customers', id);
+
+// --- User Management Functions ---
+export const getUsers = (): Promise<UserData[]> => getCollection('users', userSchema);
+export const saveUser = (user: UserData): Promise<UserData> => saveDocument('users', user, 'USER_NEW');
+export const deleteUser = (id: string): Promise<void> => deleteDocument('users', id);
+
 
 // --- Report Functions ---
 export const getReports = (options?: { startDate?: Date, endDate?: Date }): Promise<Report[]> => {
@@ -471,7 +478,7 @@ export async function calculateCansWithCustomers(): Promise<number> {
 
 // --- Data Management Functions ---
 export const clearAllData = async (): Promise<void> => {
-    const collectionsToDelete = ['customers', 'reports', 'transactions', 'areas', 'itemPurchases', 'refillHistory', 'journeySummaries'];
+    const collectionsToDelete = ['customers', 'reports', 'transactions', 'areas', 'itemPurchases', 'refillHistory', 'journeySummaries', 'users'];
     const batch = writeBatch(db);
 
     for (const collectionName of collectionsToDelete) {

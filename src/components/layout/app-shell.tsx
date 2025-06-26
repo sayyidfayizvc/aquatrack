@@ -17,7 +17,7 @@ import {
   SidebarFooter,
   SidebarSeparator,
 } from "@/components/ui/sidebar";
-import { Droplets, LayoutDashboard, Users, FilePlus2, FileText, Warehouse, Landmark, CircleDollarSign, CreditCard, LogOut, ArchiveX, ShieldCheck, MessageCircle, Route } from "lucide-react";
+import { Droplets, LayoutDashboard, Users, FilePlus2, FileText, Warehouse, Landmark, CircleDollarSign, CreditCard, LogOut, ArchiveX, ShieldCheck, MessageCircle, Route, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
 import {
@@ -36,9 +36,10 @@ import { clearAllData } from "@/lib/storage";
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/entry", label: "Daily Entry", icon: FilePlus2 },
-  { href: "/customers", label: "Customers", icon: Users },
   { href: "/reports", label: "Reports", icon: FileText },
   { href: "/journey-summary", label: "Journey Summary", icon: Route },
+  { href: "/customers", label: "Customers", icon: Users },
+  { href: "/users", label: "Users", icon: UsersRound },
   { href: "/inventory", label: "Inventory", icon: Warehouse },
   { href: "/financials", label: "Financials", icon: Landmark },
   { href: "/credit", label: "Credit", icon: CircleDollarSign },
