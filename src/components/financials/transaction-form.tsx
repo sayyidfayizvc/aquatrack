@@ -24,9 +24,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { transactionCategoryEnum, transactionCategories, type Transaction } from "./schema";
+import { transactionCategories, type Transaction } from "./schema";
 import { type Customer } from "@/components/customers/schema";
-import { getCustomers } from "@/lib/storage";
+import { getCustomers, getExpenseCategories } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
 
 
@@ -36,7 +36,7 @@ const transactionFormSchema = z.object({
     }),
     description: z.string().min(1, "Description is required."),
     type: z.enum(['income', 'expense']),
-    category: transactionCategoryEnum,
+    category: z.string().min(1, "Category is required."),
     amount: z.coerce.number().positive("Amount must be a positive number."),
     customerId: z.string().optional(),
 });
@@ -54,7 +54,29 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
     const isEditMode = !!initialData;
     const [customers, setCustomers] = useState<Customer[]>([]);
     const { toast } = useToast();
+    const [availableCategories, setAvailableCategories] = useState<string[]>([...transactionCategories]);
 
+    useEffect(() => {
+        async function loadDynamicData() {
+            try {
+                const [customerData, dynamicCategories] = await Promise.all([
+                    getCustomers(),
+                    getExpenseCategories()
+                ]);
+                setCustomers(customerData.filter(c => c.active));
+
+                if (dynamicCategories.length > 0) {
+                    const all = Array.from(new Set([...transactionCategories, ...dynamicCategories]));
+                    setAvailableCategories(all.sort());
+                }
+
+            } catch (error) {
+                toast({ title: "Error", description: "Could not load form data.", variant: "destructive" });
+            }
+        }
+        loadDynamicData();
+    }, [toast]);
+    
     const getInitialValues = (): FormValues => {
         if (initialData) {
              return {
@@ -199,7 +221,7 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
                             <Select onValueChange={field.onChange} value={field.value}>
                                 <FormControl><SelectTrigger><SelectValue placeholder="Select a category" /></SelectTrigger></FormControl>
                                 <SelectContent>
-                                    {transactionCategories.map(cat => (
+                                    {availableCategories.map(cat => (
                                         <SelectItem key={cat} value={cat}>{cat}</SelectItem>
                                     ))}
                                 </SelectContent>

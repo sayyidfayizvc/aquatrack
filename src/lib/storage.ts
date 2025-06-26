@@ -423,6 +423,18 @@ export const addArea = async (name: string): Promise<{ name: string }> => {
     return newArea;
 };
 
+// --- Expense Category Functions ---
+const expenseCategorySchema = z.object({ name: z.string() });
+export const getExpenseCategories = async (): Promise<string[]> => {
+    try {
+        const categories = await getCollection('expenseCategories', expenseCategorySchema);
+        return categories.map(c => c.name).sort();
+    } catch (error) {
+        console.error("Failed to fetch expense categories:", error);
+        return []; // Return an empty array on error
+    }
+};
+
 // --- Journey Summary Functions ---
 export const getJourneySummaries = (): Promise<JourneySummary[]> => getCollection('journeySummaries', journeySummarySchema);
 
