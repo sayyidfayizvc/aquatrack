@@ -110,14 +110,52 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
     }, [initialData, prefill, form]);
     
     const watchedCategory = form.watch("category");
+    const watchedCustomerId = form.watch("customerId");
 
     useEffect(() => {
-        if ((watchedCategory === 'Credit Payment' || watchedCategory === 'GPay Payment') && !isEditMode) {
+        // This effect handles auto-setting the transaction type and description based on the category.
+        if (isEditMode) return;
+
+        const incomeCategories = ['Sales Revenue', 'Credit Payment', 'GPay Payment', 'New Connection Fee'];
+        
+        // 1. Auto-set transaction type
+        if (incomeCategories.includes(watchedCategory)) {
             form.setValue('type', 'income');
-        } else if (watchedCategory === 'Manual Credit' && !isEditMode) {
-            form.setValue('type', 'expense');
+        } else if (watchedCategory && watchedCategory !== 'Other') { // All other categories default to expense
+             form.setValue('type', 'expense');
         }
-    }, [watchedCategory, form, isEditMode]);
+        
+        // 2. Auto-fill description
+        const customerName = watchedCustomerId ? (customers.find(c => c.id === watchedCustomerId)?.name || '') : '';
+        let newDescription = "";
+
+        switch (watchedCategory) {
+            case 'Credit Payment':
+                newDescription = customerName ? `Credit payment from ${customerName}` : 'Credit payment';
+                break;
+            case 'GPay Payment':
+                newDescription = customerName ? `GPay payment from ${customerName}` : 'GPay payment';
+                break;
+            case 'Manual Credit':
+                newDescription = customerName ? `Manual credit for ${customerName}` : 'Manual credit';
+                break;
+            case 'New Connection Fee':
+                newDescription = customerName ? `New connection fee for ${customerName}`: 'New connection fee';
+                break;
+            case 'Other':
+                newDescription = ""; // User should manually enter a description for 'Other'
+                break;
+            default:
+                if (watchedCategory) {
+                    newDescription = watchedCategory;
+                }
+                break;
+        }
+
+        form.setValue('description', newDescription, { shouldValidate: true });
+
+    }, [watchedCategory, watchedCustomerId, customers, form, isEditMode]);
+
 
     const handleAddNewCategory = async () => {
         const trimmedName = newCategory.trim();
@@ -137,17 +175,17 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
         }
     };
 
+    const categoriesThatNeedCustomer = ['Credit Payment', 'GPay Payment', 'Manual Credit', 'New Connection Fee'];
+
     const handleSubmit = (values: FormValues) => {
         const transactionData: Transaction = {
             id: initialData?.id || `TXN_NEW_${Date.now()}`,
             reportId: initialData?.reportId,
             ...values,
-            customerId: (values.category === 'Credit Payment' || values.category === 'GPay Payment' || values.category === 'Manual Credit') ? values.customerId : undefined,
+            customerId: categoriesThatNeedCustomer.includes(values.category) ? values.customerId : undefined,
         };
         onSave(transactionData);
     };
-
-    const categoriesThatNeedCustomer = ['Credit Payment', 'GPay Payment', 'Manual Credit'];
 
     return (
         <>
@@ -175,46 +213,6 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
                                         <Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus />
                                     </PopoverContent>
                                 </Popover>
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                    <FormField
-                        control={form.control}
-                        name="description"
-                        render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Description</FormLabel>
-                                <FormControl>
-                                    <Input placeholder="e.g., Monthly office rent" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                    <FormField
-                        control={form.control}
-                        name="type"
-                        render={({ field }) => (
-                            <FormItem className="space-y-3">
-                                <FormLabel>Transaction Type</FormLabel>
-                                <FormControl>
-                                    <RadioGroup
-                                        onValueChange={field.onChange}
-                                        value={field.value}
-                                        className="flex space-x-4"
-                                        disabled={categoriesThatNeedCustomer.includes(watchedCategory)}
-                                    >
-                                        <FormItem className="flex items-center space-x-2 space-y-0">
-                                            <FormControl><RadioGroupItem value="income" /></FormControl>
-                                            <FormLabel className="font-normal">Income</FormLabel>
-                                        </FormItem>
-                                        <FormItem className="flex items-center space-x-2 space-y-0">
-                                            <FormControl><RadioGroupItem value="expense" /></FormControl>
-                                            <FormLabel className="font-normal">Expense</FormLabel>
-                                        </FormItem>
-                                    </RadioGroup>
-                                </FormControl>
                                 <FormMessage />
                             </FormItem>
                         )}
@@ -264,6 +262,48 @@ export function TransactionForm({ initialData, prefill, onSave, onCancel }: Tran
                         />
                     )}
                     
+                     <FormField
+                        control={form.control}
+                        name="description"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Description</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="e.g., Monthly office rent" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+
+                    <FormField
+                        control={form.control}
+                        name="type"
+                        render={({ field }) => (
+                            <FormItem className="space-y-3">
+                                <FormLabel>Transaction Type</FormLabel>
+                                <FormControl>
+                                    <RadioGroup
+                                        onValueChange={field.onChange}
+                                        value={field.value}
+                                        className="flex space-x-4"
+                                        disabled={!!watchedCategory && watchedCategory !== 'Other'}
+                                    >
+                                        <FormItem className="flex items-center space-x-2 space-y-0">
+                                            <FormControl><RadioGroupItem value="income" /></FormControl>
+                                            <FormLabel className="font-normal">Income</FormLabel>
+                                        </FormItem>
+                                        <FormItem className="flex items-center space-x-2 space-y-0">
+                                            <FormControl><RadioGroupItem value="expense" /></FormControl>
+                                            <FormLabel className="font-normal">Expense</FormLabel>
+                                        </FormItem>
+                                    </RadioGroup>
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+
                     <FormField
                         control={form.control}
                         name="amount"
