@@ -1,10 +1,17 @@
 "use client";
 
 import { ColumnDef } from "@tanstack/react-table";
-import { ArrowUpDown } from "lucide-react";
+import { ArrowUpDown, MoreHorizontal } from "lucide-react";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { type JourneySummary } from "./schema";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const formatCurrency = (amount: number) => new Intl.NumberFormat("en-IN", {
     style: "currency",
@@ -18,7 +25,11 @@ const calculateTotalExpenses = (row: JourneySummary) => {
     return food + diesel + commission;
 };
 
-export const getColumns = (): ColumnDef<JourneySummary>[] => [
+type GetColumnsProps = {
+  onViewDetails: (summary: JourneySummary) => void;
+};
+
+export const getColumns = ({ onViewDetails }: GetColumnsProps): ColumnDef<JourneySummary>[] => [
     {
         accessorKey: "journeyDate",
         header: ({ column }) => {
@@ -76,5 +87,27 @@ export const getColumns = (): ColumnDef<JourneySummary>[] => [
             const balance = row.original.balanceCashReturned || 0;
             return <div className="font-medium">{formatCurrency(balance)}</div>
         }
+    },
+    {
+        id: "actions",
+        cell: ({ row }) => {
+            const summary = row.original;
+            return (
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" className="h-8 w-8 p-0">
+                            <span className="sr-only">Open menu</span>
+                            <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                        <DropdownMenuItem onClick={() => onViewDetails(summary)}>
+                            View Details
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            );
+        },
     },
 ];
