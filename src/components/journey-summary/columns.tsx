@@ -6,41 +6,21 @@ import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { type JourneySummary } from "./schema";
 
-const calculateTotalKm = (row: JourneySummary) => {
-    const opening = row.openingKm || 0;
-    const closing = row.closingKm || 0;
-    return closing > opening ? closing - opening : 0;
-};
+const formatCurrency = (amount: number) => new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+}).format(amount);
 
-const calculateDuration = (row: JourneySummary) => {
-    try {
-        const [startH, startM] = row.startTime.split(':').map(Number);
-        const [endH, endM] = row.endTime.split(':').map(Number);
-
-        if (isNaN(startH) || isNaN(startM) || isNaN(endH) || isNaN(endM)) {
-            return "Invalid time";
-        }
-        
-        const startDate = new Date(0,0,0, startH, startM);
-        let endDate = new Date(0,0,0, endH, endM);
-
-        if (endDate < startDate) {
-            endDate.setDate(endDate.getDate() + 1); // Next day
-        }
-
-        const diffMs = endDate.getTime() - startDate.getTime();
-        const hours = Math.floor(diffMs / (1000 * 60 * 60));
-        const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-        
-        return `${hours}h ${minutes}m`;
-    } catch {
-        return "N/A";
-    }
+const calculateTotalExpenses = (row: JourneySummary) => {
+    const food = row.foodExpense || 0;
+    const diesel = row.dieselExpense || 0;
+    const commission = row.commissionPaid || 0;
+    return food + diesel + commission;
 };
 
 export const getColumns = (): ColumnDef<JourneySummary>[] => [
     {
-        accessorKey: "date",
+        accessorKey: "journeyDate",
         header: ({ column }) => {
             return (
                 <Button
@@ -53,8 +33,12 @@ export const getColumns = (): ColumnDef<JourneySummary>[] => [
             );
         },
         cell: ({ row }) => {
-            const date = new Date(row.getValue("date") + 'T00:00:00');
-            return <div>{format(date, "PPP")}</div>;
+            try {
+                const date = new Date(row.getValue("journeyDate") + 'T00:00:00');
+                return <div>{format(date, "PPP")}</div>;
+            } catch (e) {
+                return <div>Invalid Date</div>
+            }
         },
     },
     {
@@ -62,30 +46,35 @@ export const getColumns = (): ColumnDef<JourneySummary>[] => [
         header: "Salesman",
     },
     {
-        accessorKey: "vehicleNumber",
-        header: "Vehicle No.",
+        accessorKey: "cansSold",
+        header: "Cans Sold",
     },
     {
-        id: "totalKm",
-        header: "Total KM",
+        accessorKey: "emptyCansCollected",
+        header: "Empties Collected",
+    },
+    {
+        id: "totalExpenses",
+        header: "Expenses",
         cell: ({ row }) => {
-            const totalKm = calculateTotalKm(row.original);
-            return <div>{totalKm > 0 ? `${totalKm} km` : "N/A"}</div>;
+            const totalExpenses = calculateTotalExpenses(row.original);
+            return <div>{formatCurrency(totalExpenses)}</div>;
         },
     },
     {
-        id: "duration",
-        header: "Duration",
+        accessorKey: "totalCollection.Cash",
+        header: "Total Collection",
         cell: ({ row }) => {
-            return <div>{calculateDuration(row.original)}</div>;
-        },
+            const collection = row.original.totalCollection?.Cash || 0;
+            return <div>{formatCurrency(collection)}</div>
+        }
     },
     {
-        accessorKey: "openingKm",
-        header: "Opening KM",
-    },
-    {
-        accessorKey: "closingKm",
-        header: "Closing KM",
+        accessorKey: "balanceCashReturned",
+        header: "Balance Cash",
+        cell: ({ row }) => {
+            const balance = row.original.balanceCashReturned || 0;
+            return <div className="font-medium">{formatCurrency(balance)}</div>
+        }
     },
 ];
