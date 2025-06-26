@@ -103,6 +103,9 @@ export const saveReport = async (report: Report): Promise<Report> => {
     const isNew = report.id.startsWith('REP_NEW');
     const { id, ...data } = report;
 
+    // Set submitted by to "Admin" for all reports saved through this app
+    data.submittedBy = "Admin";
+
     const batch = writeBatch(db);
     const customers = await getCustomers();
     const customerMap = new Map(customers.map(c => [c.id, c]));
