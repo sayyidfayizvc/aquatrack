@@ -1,0 +1,23 @@
+
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Allow public read for 'areas' to populate the signup form dropdown
+    match /areas/{area} {
+      allow read: if true;
+      allow write: if request.auth != null; // Only authenticated users can add new areas
+    }
+
+    // Allow public write for 'customers' to allow new user sign-ups
+    match /customers/{customerId} {
+      allow create: if true;
+      allow read, update, delete: if request.auth != null;
+    }
+
+    // All other collections require authentication
+    match /{document=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
