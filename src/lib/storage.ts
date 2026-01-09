@@ -524,7 +524,8 @@ export async function calculateCansWithCustomers(): Promise<number> {
 
 // --- Data Management Functions ---
 export const clearAllData = async (): Promise<void> => {
-    const collectionsToDelete = ['customers', 'reports', 'transactions', 'areas', 'itemPurchases', 'refillHistory', 'journeySummaries', 'salesman'];
+    // This will NOT delete customers, salesman (users), or areas.
+    const collectionsToDelete = ['reports', 'transactions', 'itemPurchases', 'refillHistory', 'journeySummaries'];
     const batch = writeBatch(db);
 
     for (const collectionName of collectionsToDelete) {
@@ -535,8 +536,18 @@ export const clearAllData = async (): Promise<void> => {
         });
     }
 
+    // Reset inventory state
     const inventoryRef = doc(db, 'state', 'inventory');
     batch.set(inventoryRef, { totalStockCans: 0, damagedCans: 0, dispensers: 0, stands: 0 });
+
+    // Reset customer balances
+    const customerSnapshot = await getDocs(query(collection(db, 'customers')));
+    customerSnapshot.forEach(customerDoc => {
+        batch.update(customerDoc.ref, {
+            creditBalance: 0,
+            gpayBalance: 0,
+        });
+    });
 
     await batch.commit();
 };
