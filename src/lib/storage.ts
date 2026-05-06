@@ -1,6 +1,6 @@
 
 import { db } from './firebase';
-import { collection, getDocs, getDoc, doc, addDoc, setDoc, deleteDoc, query, where, type Query, writeBatch, increment, limit, orderBy } from 'firebase/firestore';
+import { collection, getDocs, getDoc, doc, addDoc, setDoc, deleteDoc, query, where, type Query, writeBatch, increment, limit, orderBy, runTransaction } from 'firebase/firestore';
 import { z } from "zod";
 import { format } from 'date-fns';
 
@@ -78,6 +78,7 @@ async function saveDocument<T extends { id: string }>(collectionName: string, it
     const isNew = item.id.startsWith(newIdPrefix);
     const { id, ...data } = item;
 
+    // Clean undefined fields for Firestore
     Object.keys(data).forEach(key => (data as any)[key] === undefined && delete (data as any)[key]);
 
     if (isNew) {
@@ -127,24 +128,25 @@ export const saveReport = async (report: Report): Promise<Report> => {
     const isNew = report.id.startsWith('REP_NEW');
     const { id, ...data } = report;
 
+    // Ensure submittedBy is always set for consistency
     data.submittedBy = "Admin";
 
     const batch = writeBatch(db);
     const customers = await getCustomers();
-    const customerMap = new Map(customers.map(c => [c.id, c]));
     const priceMap = new Map(customers.map(c => [c.id, c.pricePerCan]));
     const avgPrice = customers.length > 0 ? customers.reduce((sum, c) => sum + c.pricePerCan, 0) / customers.length : 70;
 
     const reportRef = isNew ? doc(collection(db, 'reports')) : doc(db, 'reports', id);
     const finalReportId = reportRef.id;
 
+    // Changes to track for batch update
     const balanceChanges: Map<string, { creditChange: number, gpayChange: number }> = new Map();
     let revenueChange = 0;
     let expenseChange = 0;
     let cansSoldChange = 0;
     let customerCansChange = 0;
 
-    const updateBalance = (customerId: string, credit: number, gpay: number) => {
+    const updateBalanceState = (customerId: string, credit: number, gpay: number) => {
         if (!customerId) return;
         const current = balanceChanges.get(customerId) || { creditChange: 0, gpayChange: 0 };
         current.creditChange += credit;
@@ -158,49 +160,49 @@ export const saveReport = async (report: Report): Promise<Report> => {
             const oldReport = reportSchema.parse({ ...oldReportSnap.data(), id: oldReportSnap.id });
             
             // Revert balances
-            oldReport.creditSales.forEach(sale => updateBalance(sale.customerId, -(sale.cans * (priceMap.get(sale.customerId) || avgPrice)), 0));
-            oldReport.gpaySales.forEach(sale => updateBalance(sale.customerId, 0, -(sale.cans * (priceMap.get(sale.customerId) || avgPrice))));
-            (oldReport.creditPayments || []).forEach(p => updateBalance(p.customerId, p.amount, 0));
+            oldReport.creditSales.forEach(sale => updateBalanceState(sale.customerId, -(sale.cans * (priceMap.get(sale.customerId) || avgPrice)), 0));
+            oldReport.gpaySales.forEach(sale => updateBalanceState(sale.customerId, 0, -(sale.cans * (priceMap.get(sale.customerId) || avgPrice))));
+            (oldReport.creditPayments || []).forEach(p => updateBalanceState(p.customerId, p.amount, 0));
 
-            // Revert totals (this logic needs to calculate EXACT values from original report)
             const oldTotalCreditCans = oldReport.creditSales.reduce((s, c) => s + c.cans, 0);
             const oldTotalGpayCans = oldReport.gpaySales.reduce((s, c) => s + c.cans, 0);
             const oldTotalCans = oldReport.cashSaleCans + oldTotalCreditCans + oldTotalGpayCans;
             
-            const oldCreditRevenue = oldReport.creditSales.reduce((acc, s) => acc + (s.cans * (priceMap.get(s.customerId) || avgPrice)), 0);
-            const oldGpayRevenue = oldReport.gpaySales.reduce((acc, s) => acc + (s.cans * (priceMap.get(s.customerId) || avgPrice)), 0);
-            const oldCashRevenue = oldReport.cashSaleCans * avgPrice;
-            
-            revenueChange -= (oldCreditRevenue + oldGpayRevenue + oldCashRevenue);
+            const oldRev = (oldReport.cashSaleCans * avgPrice) + 
+                          oldReport.creditSales.reduce((acc, s) => acc + (s.cans * (priceMap.get(s.customerId) || avgPrice)), 0) +
+                          oldReport.gpaySales.reduce((acc, s) => acc + (s.cans * (priceMap.get(s.customerId) || avgPrice)), 0);
+
+            revenueChange -= oldRev;
             expenseChange -= (oldReport.foodExpense || 0) + (oldReport.dieselExpense || 0) + (oldReport.commissionPaid || 0);
             cansSoldChange -= oldTotalCans;
             customerCansChange -= (oldTotalCreditCans + oldTotalGpayCans);
 
+            // Delete old linked transactions
             const q = query(collection(db, "transactions"), where("reportId", "==", finalReportId));
             const oldTransactions = await getDocs(q);
             oldTransactions.forEach(doc => batch.delete(doc.ref));
         }
     }
     
-    // Calculate new totals
+    // Apply new changes
     const newTotalCreditCans = data.creditSales.reduce((s, c) => s + c.cans, 0);
     const newTotalGpayCans = data.gpaySales.reduce((s, c) => s + c.cans, 0);
     const newTotalCans = data.cashSaleCans + newTotalCreditCans + newTotalGpayCans;
 
-    const newCreditRevenue = data.creditSales.reduce((acc, s) => acc + (s.cans * (priceMap.get(s.customerId) || avgPrice)), 0);
-    const newGpayRevenue = data.gpaySales.reduce((acc, s) => acc + (s.cans * (priceMap.get(s.customerId) || avgPrice)), 0);
-    const newCashRevenue = data.cashSaleCans * avgPrice;
+    const newRev = (data.cashSaleCans * avgPrice) + 
+                  data.creditSales.reduce((acc, s) => acc + (s.cans * (priceMap.get(s.customerId) || avgPrice)), 0) +
+                  data.gpaySales.reduce((acc, s) => acc + (s.cans * (priceMap.get(s.customerId) || avgPrice)), 0);
 
-    revenueChange += (newCreditRevenue + newGpayRevenue + newCashRevenue);
+    revenueChange += newRev;
     expenseChange += (data.foodExpense || 0) + (data.dieselExpense || 0) + (data.commissionPaid || 0);
     cansSoldChange += newTotalCans;
     customerCansChange += (newTotalCreditCans + newTotalGpayCans);
 
-    data.creditSales.forEach(sale => updateBalance(sale.customerId, sale.cans * (priceMap.get(sale.customerId) || avgPrice), 0));
-    data.gpaySales.forEach(sale => updateBalance(sale.customerId, 0, sale.cans * (priceMap.get(sale.customerId) || avgPrice)));
-    (data.creditPayments || []).forEach(p => updateBalance(p.customerId, -p.amount, 0));
+    data.creditSales.forEach(sale => updateBalanceState(sale.customerId, sale.cans * (priceMap.get(sale.customerId) || avgPrice), 0));
+    data.gpaySales.forEach(sale => updateBalanceState(sale.customerId, 0, sale.cans * (priceMap.get(sale.customerId) || avgPrice)));
+    (data.creditPayments || []).forEach(p => updateBalanceState(p.customerId, -p.amount, 0));
 
-    // Batch updates
+    // Batch commit changes
     for (const [customerId, changes] of balanceChanges.entries()) {
         batch.update(doc(db, 'customers', customerId), {
             creditBalance: increment(changes.creditChange),
@@ -208,28 +210,39 @@ export const saveReport = async (report: Report): Promise<Report> => {
         });
     }
 
-    // Update Summary with set merge to ensure it exists
     batch.set(doc(db, 'state', 'summary'), {
         totalRevenue: increment(revenueChange),
         totalExpenses: increment(expenseChange),
         totalCansSold: increment(cansSoldChange)
     }, { merge: true });
 
-    // Update Inventory State
     batch.set(doc(db, 'state', 'inventory'), {
         cansWithCustomers: increment(customerCansChange)
     }, { merge: true });
 
-    // Transactions...
+    // Transaction Logging
     const reportDate = new Date(data.date + 'T00:00:00');
+    
+    // Log Cash Income
     const totalCashOut = (data.foodExpense || 0) + (data.dieselExpense || 0) + (data.commissionPaid || 0) + (data.disconnections || []).reduce((s,d) => s + d.depositReturned, 0);
     const grossCashCollected = data.balanceCashReturned + totalCashOut;
-    const cashFromSales = grossCashCollected - (data.creditPayments || []).reduce((s,p) => s+p.amount, 0) - (data.newConnections || []).reduce((s,p) => s+p.amount, 0);
+    const creditPaymentsSum = (data.creditPayments || []).reduce((s,p) => s+p.amount, 0);
+    const newConnectionsSum = (data.newConnections || []).reduce((s,p) => s+p.amount, 0);
+    const cashFromSales = grossCashCollected - creditPaymentsSum - newConnectionsSum;
 
     if (cashFromSales > 0) {
         batch.set(doc(collection(db, 'transactions')), { date: reportDate, description: `Cash sales: ${data.salesmanName}`, type: 'income', category: 'Sales Revenue', amount: cashFromSales, reportId: finalReportId });
     }
-    // ... other transaction logs (omitted for brevity but logic remains same)
+    
+    // Log Payments
+    (data.creditPayments || []).forEach(p => {
+        batch.set(doc(collection(db, 'transactions')), { date: reportDate, description: `Credit payment: ${data.salesmanName}`, type: 'income', category: 'Credit Payment', amount: p.amount, customerId: p.customerId, reportId: finalReportId });
+    });
+
+    // Log Expenses
+    if (data.foodExpense > 0) batch.set(doc(collection(db, 'transactions')), { date: reportDate, description: `Food: ${data.salesmanName}`, type: 'expense', category: 'Food Expense', amount: data.foodExpense, reportId: finalReportId });
+    if (data.dieselExpense > 0) batch.set(doc(collection(db, 'transactions')), { date: reportDate, description: `Diesel: ${data.salesmanName}`, type: 'expense', category: 'Diesel Expense', amount: data.dieselExpense, reportId: finalReportId });
+    if (data.commissionPaid > 0) batch.set(doc(collection(db, 'transactions')), { date: reportDate, description: `Commission: ${data.salesmanName}`, type: 'expense', category: 'Commission', amount: data.commissionPaid, reportId: finalReportId });
 
     batch.set(reportRef, data);
     await batch.commit();
@@ -256,13 +269,16 @@ export const deleteReport = async (id: string): Promise<void> => {
                     report.gpaySales.reduce((acc, s) => acc + (s.cans * (priceMap.get(s.customerId) || avgPrice)), 0);
         const exp = (report.foodExpense || 0) + (report.dieselExpense || 0) + (report.commissionPaid || 0);
 
+        // Revert Balances
         report.creditSales.forEach(s => batch.update(doc(db, 'customers', s.customerId), { creditBalance: increment(-(s.cans * (priceMap.get(s.customerId) || avgPrice))) }));
         report.gpaySales.forEach(s => batch.update(doc(db, 'customers', s.customerId), { gpayBalance: increment(-(s.cans * (priceMap.get(s.customerId) || avgPrice))) }));
         (report.creditPayments || []).forEach(p => batch.update(doc(db, 'customers', p.customerId), { creditBalance: increment(p.amount) }));
 
+        // Revert Summary
         batch.set(doc(db, 'state', 'summary'), { totalRevenue: increment(-rev), totalExpenses: increment(-exp), totalCansSold: increment(-totalCans) }, { merge: true });
         batch.set(doc(db, 'state', 'inventory'), { cansWithCustomers: increment(-(creditCans + gpayCans)) }, { merge: true });
 
+        // Cleanup
         batch.delete(reportRef);
         const q = query(collection(db, "transactions"), where("reportId", "==", id));
         const txns = await getDocs(q);
@@ -352,7 +368,10 @@ export const saveInventoryState = async (state: InventoryState): Promise<Invento
     return state;
 };
 
-// ... Area, Category, and Reset functions (Logic preserved)
+export const calculateCansWithCustomers = async (): Promise<number> => {
+    const state = await getInventoryState();
+    return (state as any).cansWithCustomers || 0;
+}
 
 export const clearAllData = async (): Promise<void> => {
     const collectionsToDelete = ['reports', 'transactions', 'itemPurchases', 'refillHistory', 'journeySummaries'];
@@ -363,8 +382,11 @@ export const clearAllData = async (): Promise<void> => {
     }
     batch.set(doc(db, 'state', 'inventory'), { totalStockCans: 0, damagedCans: 0, dispensers: 0, stands: 0, cansWithCustomers: 0 });
     batch.set(doc(db, 'state', 'summary'), { totalRevenue: 0, totalExpenses: 0, totalCansSold: 0 });
+    
+    // Reset all customer balances to zero
     const custs = await getDocs(query(collection(db, 'customers')));
     custs.forEach(d => batch.update(d.ref, { creditBalance: 0, gpayBalance: 0 }));
+    
     await batch.commit();
 };
 
@@ -378,22 +400,27 @@ export const getAreas = async (): Promise<string[]> => {
     const areas = await getCollection('areas', z.object({ id: z.string(), name: z.string() }));
     return areas.map(a => a.name).sort();
 };
+
 export const addArea = async (name: string): Promise<{ name: string }> => {
     const newArea = { name };
     await addDoc(collection(db, 'areas'), newArea);
     return newArea;
 };
+
 export const getExpenseCategories = async (): Promise<string[]> => {
     const snap = await getDocs(collection(db, 'expenseCategories'));
     const existing = snap.docs.map(d => d.data().name as string);
     const missing = transactionCategories.filter(c => !existing.includes(c));
+    
     if (missing.length > 0) {
         const batch = writeBatch(db);
         missing.forEach(n => batch.set(doc(collection(db, 'expenseCategories')), { name: n }));
         await batch.commit();
     }
+    
     return Array.from(new Set([...existing, ...transactionCategories])).sort();
 };
+
 export const addExpenseCategory = async (name: string): Promise<void> => {
     await addDoc(collection(db, 'expenseCategories'), { name: name.trim() });
 };

@@ -39,40 +39,43 @@ const auditPrompt = ai.definePrompt({
   name: 'businessAuditPrompt',
   input: { schema: AuditInputSchema },
   output: { schema: AuditResponseSchema },
-  prompt: `You are an expert business analyst auditing a small water distribution company.
-Analyze the provided JSON data which includes customers, daily sales reports, financial transactions, and inventory state.
+  prompt: `You are an expert business analyst auditing a medium-sized water distribution company called "AquaTrack".
+Analyze the provided JSON data which includes customers (with balances), daily sales reports, financial transactions, and inventory state.
 
-Your task is to provide a comprehensive audit.
+Your goal is to detect fraud, identify waste, and find opportunities for growth.
 
 **Executive Summary:**
-Write a concise, high-level summary (2-3 sentences) of the business's overall health, mentioning one key strength and one major area for improvement.
+Write a concise, high-level summary (2-3 sentences) of the business's overall health. Focus on the most critical KPI or risk discovered.
 
 **Detailed Analysis:**
 Provide a detailed report in markdown format. Structure your analysis with the following sections using '###' for headings:
 
-### Financial Analysis
-- Calculate and comment on total revenue, total expenses, and net profit from the transactions.
-- Compare the calculated net profit with the sum of 'balanceCashReturned' from all reports. Are there significant discrepancies?
-- Identify the top 3 expense categories.
+### Financial Performance & Risk
+- Total Revenue vs. Total Expenses.
+- Detailed analysis of Net Profit.
+- Analyze Customer Credit Risk: Who owes the most? Is the total debt manageable compared to monthly revenue?
+- Identify outliers in expenses (e.g., unusually high diesel or food costs in specific reports).
 
-### Data Consistency Check
-- Cross-reference sales reports with transactions. Are all credit payments, new connection fees, and report balances accounted for in the transactions list?
-- Check for reports with unusually high expenses or low cash returns compared to cans sold.
-- Point out any potential data entry errors, like a negative balance cash returned or missing customer information in sales.
+### Data Integrity & Fraud Detection
+- Cross-reference reports with transactions.
+- Look for discrepancies between "Cans Sold" and "Gross Revenue".
+- Identify if there are many "Manual Credit" entries which could signal informal adjustments.
+- Check for missing data or unusual patterns in salesman submissions.
 
-### Customer & Sales Insights
-- Identify the top 3 customers by the number of cans purchased on credit or GPay.
-- Analyze the ratio of cash/GPay sales vs. credit sales. Is the business heavily reliant on credit?
-- Comment on customer churn based on the number of new connections vs. disconnections.
+### Customer Insights
+- Categorize customers by their payment reliability (Credit vs GPay vs Cash).
+- Identify the most profitable areas based on customer concentration and pricing.
+- Suggest pricing adjustments if inflation is impacting margins.
 
-### Inventory Analysis
-- Calculate the total number of cans sold from reports and compare it to the change in inventory if possible. Is there a major discrepancy that might suggest lost or unaccounted-for cans?
-- Based on the number of damaged cans vs. total stock, comment on the health of the physical inventory.
+### Inventory & Asset Health
+- Calculate the "Missing Can" metric: (Starting Stock + Purchases) - (Damaged + With Customers + Currently in Warehouse).
+- Comment on the rate of damaged cans. Is the replacement cost sustainable?
 
-### Actionable Recommendations
-- Provide at least 3 clear, actionable recommendations for the business owner. These should be based directly on your findings above. For example, suggest focusing on collecting outstanding credit, reviewing specific expense categories, or improving inventory tracking.
+### Actionable Growth Recommendations
+- Provide exactly 3 clear, actionable recommendations.
+- Ensure one recommendation is for Debt Collection, one for Expense Reduction, and one for Operational Efficiency.
 
-Here is the data:
+Here is the raw data:
 Customers: {{{json customers}}}
 Reports: {{{json reports}}}
 Transactions: {{{json transactions}}}
@@ -87,7 +90,6 @@ const auditFlow = ai.defineFlow(
     outputSchema: AuditResponseSchema,
   },
   async (input) => {
-    // Stringify the arrays to pass them into the prompt
     const { output } = await auditPrompt(input);
     return output!;
   }
