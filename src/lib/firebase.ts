@@ -1,20 +1,8 @@
+import { initializeFirebase } from '@/firebase';
 
-import { initializeApp, getApps, getApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
-import { getAuth } from "firebase/auth";
+// Unify initialization to the robust pattern used in src/firebase/index.ts
+// This ensures compatibility with Firebase App Hosting environment variables.
+const { firestore, auth } = initializeFirebase();
 
-const firebaseConfig = {
-  apiKey: "AIzaSyArZJMW7HUJJIlqFF66omyvxrtXdtKt6Dg",
-  authDomain: "aquatrack-ya6jh.firebaseapp.com",
-  projectId: "aquatrack-ya6jh",
-  storageBucket: "aquatrack-ya6jh.firebasestorage.app",
-  messagingSenderId: "766239129823",
-  appId: "1:766239129823:web:e2c3e0d8ebbfafbf32a96a"
-};
-
-// Initialize Firebase
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-const db = getFirestore(app);
-const auth = getAuth(app);
-
-export { db, auth };
+export const db = firestore;
+export { auth };
