@@ -3,77 +3,73 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * CORE SECURITY RULES
-     * Designed for AquaTrack's flat collection structure.
+     * AQUATRACK CORE SECURITY RULES
+     * Matches the flat collection structure used in the application.
      */
 
     // --- Helper Functions ---
-
-    /** @description Checks if the request is from an authenticated user. */
     function isSignedIn() {
       return request.auth != null;
     }
 
-    // --- Collection Rules ---
+    // --- Public Access (For Signups) ---
 
-    /**
-     * @description Delivery areas are publicly readable so new customers can sign up.
-     */
+    // Delivery areas must be readable for new customers to select during signup.
     match /areas/{areaId} {
       allow read: if true;
       allow write: if isSignedIn();
     }
 
-    /**
-     * @description Customer records. 
-     * - Public 'create' allows for self-signup from the signup page.
-     * - Reading and managing existing customers requires authentication.
-     */
+    // New customers can create their own profile records.
     match /customers/{customerId} {
-      allow get, list: if isSignedIn();
-      allow create: if true; 
-      allow update, delete: if isSignedIn();
+      allow create: if true;
+      allow read, update, delete: if isSignedIn();
     }
 
-    /**
-     * @description Daily sales reports. Requires authentication for all operations.
-     */
+    // --- Private Data (Authentication Required) ---
+
+    // Daily sales reports
     match /reports/{reportId} {
       allow read, write: if isSignedIn();
     }
 
-    /**
-     * @description Financial transactions (ledger). Requires authentication.
-     */
+    // Financial transactions ledger
     match /transactions/{transactionId} {
       allow read, write: if isSignedIn();
     }
 
-    /**
-     * @description Salesman (User) profiles. Map to Firebase Auth UIDs.
-     */
+    // Salesman (User) profiles and roles
     match /salesman/{userId} {
       allow read, write: if isSignedIn();
     }
 
-    /**
-     * @description Global app state, business summaries, and inventory totals.
-     */
+    // Business state, totals, and inventory summaries
     match /state/{stateId} {
       allow read, write: if isSignedIn();
     }
 
-    /**
-     * @description Available expense and income categories for financial logging.
-     */
+    // Dynamic expense categories
     match /expenseCategories/{categoryId} {
       allow read, write: if isSignedIn();
     }
     
-    /**
-     * @description Administrative roles.
-     */
+    // Administrative roles
     match /roles_admins/{userId} {
+      allow read, write: if isSignedIn();
+    }
+    
+    // Inventory: Item purchases
+    match /itemPurchases/{itemId} {
+      allow read, write: if isSignedIn();
+    }
+    
+    // Inventory: Refill history
+    match /refillHistory/{refillId} {
+      allow read, write: if isSignedIn();
+    }
+    
+    // Journey summaries for salesmen
+    match /journeySummaries/{summaryId} {
       allow read, write: if isSignedIn();
     }
   }
