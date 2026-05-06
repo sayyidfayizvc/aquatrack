@@ -1,16 +1,21 @@
-import { AuditDashboard } from "@/components/audit/audit-dashboard";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Ban } from "lucide-react";
 
 export default function AuditPage() {
   return (
     <div className="p-4 md:p-8">
       <div className="max-w-4xl mx-auto">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">AI Business Audit</h1>
-            <p className="text-muted-foreground">Get AI-powered insights into your business operations.</p>
-          </div>
-        </div>
-        <AuditDashboard />
+        <Card>
+            <CardHeader>
+                <CardTitle>Feature Removed</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <div className="flex flex-col items-center justify-center text-center p-8 border-2 border-dashed rounded-lg">
+                    <Ban className="w-16 h-16 text-muted-foreground mb-4" />
+                    <p className="text-lg font-semibold">The AI Business Audit feature has been removed.</p>
+                </div>
+            </CardContent>
+        </Card>
       </div>
     </div>
   );
