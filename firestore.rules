@@ -6,7 +6,7 @@ service cloud.firestore {
     // Allow public read for 'areas' to populate the signup form dropdown
     match /areas/{area} {
       allow read: if true;
-      allow write: if request.auth != null; // Only authenticated users can add new areas
+      allow write: if request.auth != null;
     }
 
     // Allow public write for 'customers' to allow new user sign-ups
@@ -15,7 +15,35 @@ service cloud.firestore {
       allow read, update, delete: if request.auth != null;
     }
 
-    // All other collections require authentication
+    // Allow authenticated users to manage all business data
+    match /reports/{report} {
+      allow read, write: if request.auth != null;
+    }
+    match /transactions/{txn} {
+      allow read, write: if request.auth != null;
+    }
+    match /salesman/{user} {
+      allow read, write: if request.auth != null;
+    }
+    match /expenseCategories/{cat} {
+      allow read, write: if request.auth != null;
+    }
+    match /itemPurchases/{item} {
+      allow read, write: if request.auth != null;
+    }
+    match /refillHistory/{refill} {
+      allow read, write: if request.auth != null;
+    }
+    match /journeySummaries/{journey} {
+      allow read, write: if request.auth != null;
+    }
+    
+    // Explicit rules for state management documents
+    match /state/{document} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Catch-all for any other authenticated access
     match /{document=**} {
       allow read, write: if request.auth != null;
     }

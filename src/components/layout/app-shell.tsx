@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { clearAllData } from "@/lib/storage";
+import { Loader } from "@/components/ui/loader";
 
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -59,12 +60,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isPublicPage = publicPages.includes(pathname);
 
   React.useEffect(() => {
-    // AuthProvider handles the loading state, so we just need to handle redirection
-    // once loading is complete.
     if (!loading && !user && !isPublicPage) {
       router.push('/login');
     }
-  }, [loading, user, isPublicPage, router, pathname]);
+  }, [loading, user, isPublicPage, router]);
+
+  // Handle initialization/loading state
+  if (loading) {
+    return (
+        <div className="flex h-screen items-center justify-center">
+            <Loader />
+        </div>
+    );
+  }
+
+  // For public pages, we don't render the shell.
+  if (isPublicPage) {
+    return <main>{children}</main>;
+  }
+
+  // If not a public page and no user, we don't render anything while waiting for redirect
+  if (!user) {
+    return null;
+  }
 
   const handleResetData = async () => {
     try {
@@ -73,7 +91,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             title: "Data Cleared",
             description: "All application data has been successfully reset.",
         });
-        // Force a reload to clear all state and fetch fresh data from a clean slate
         window.location.href = '/';
     } catch (error) {
         toast({
@@ -85,12 +102,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         setIsResetDialogOpen(false);
     }
   };
-
-  // For public pages, we don't render the shell.
-  // For protected pages, we wait for auth state before rendering anything.
-  if (isPublicPage || !user) {
-    return <main>{children}</main>;
-  }
 
   return (
     <>
@@ -145,7 +156,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <SidebarInset>
           <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6">
             <SidebarTrigger className="sm:hidden" />
-            {/* Header content can go here */}
           </header>
           <main className="flex-1 overflow-auto">
               {children}
@@ -157,7 +167,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <AlertDialogHeader>
                   <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
                   <AlertDialogDescription>
-                      This action cannot be undone. This will permanently delete all your data, including customers, reports, transactions, and inventory records.
+                      This action cannot be undone. This will permanently delete all your transactional data. Customers and salesman profiles will be kept.
                   </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
