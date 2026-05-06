@@ -4,8 +4,7 @@ service cloud.firestore {
 
     /**
      * CORE SECURITY RULES
-     * These rules are designed for a flat collection structure where
-     * data is stored in top-level collections for performance.
+     * Designed for AquaTrack's flat collection structure.
      */
 
     // --- Helper Functions ---
@@ -27,8 +26,8 @@ service cloud.firestore {
 
     /**
      * @description Customer records. 
-     * - Public 'create' allows for self-signup.
-     * - 'read' and 'write' require authentication.
+     * - Public 'create' allows for self-signup from the signup page.
+     * - Reading and managing existing customers requires authentication.
      */
     match /customers/{customerId} {
       allow get, list: if isSignedIn();
@@ -37,46 +36,45 @@ service cloud.firestore {
     }
 
     /**
-     * @description Daily sales reports.
+     * @description Daily sales reports. Requires authentication for all operations.
      */
     match /reports/{reportId} {
       allow read, write: if isSignedIn();
     }
 
     /**
-     * @description Financial transactions (ledger).
+     * @description Financial transactions (ledger). Requires authentication.
      */
     match /transactions/{transactionId} {
       allow read, write: if isSignedIn();
     }
 
     /**
-     * @description Salesman (User) profiles and management.
+     * @description Salesman (User) profiles. Map to Firebase Auth UIDs.
      */
     match /salesman/{userId} {
       allow read, write: if isSignedIn();
     }
 
     /**
-     * @description Business state, summary totals, and inventory tracking.
+     * @description Global app state, business summaries, and inventory totals.
      */
     match /state/{stateId} {
       allow read, write: if isSignedIn();
     }
 
     /**
-     * @description List of available expense and income categories.
+     * @description Available expense and income categories for financial logging.
      */
     match /expenseCategories/{categoryId} {
       allow read, write: if isSignedIn();
     }
     
     /**
-     * @description Legacy/System admin roles (existence-based).
+     * @description Administrative roles.
      */
     match /roles_admins/{userId} {
-      allow get: if isSignedIn();
-      allow list, create, update, delete: if isSignedIn();
+      allow read, write: if isSignedIn();
     }
   }
 }
