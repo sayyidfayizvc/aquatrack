@@ -1,0 +1,441 @@
+{
+  "entities": {
+    "Salesman": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Salesman",
+      "type": "object",
+      "description": "Represents a delivery person or salesman who submits daily reports for water can operations.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Salesman entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The full name of the salesman."
+        },
+        "phone": {
+          "type": "string",
+          "description": "The contact phone number of the salesman.",
+          "format": "tel"
+        },
+        "email": {
+          "type": "string",
+          "description": "The email address of the salesman.",
+          "format": "email"
+        },
+        "dateJoined": {
+          "type": "string",
+          "description": "The date when the salesman joined the company.",
+          "format": "date"
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Indicates if the salesman is currently active in the system."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "dateJoined",
+        "active"
+      ]
+    },
+    "Customer": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Customer",
+      "type": "object",
+      "description": "Represents a customer of the water can delivery service, including their contact details and pricing.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Customer entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The full name of the customer."
+        },
+        "phone": {
+          "type": "string",
+          "description": "The contact phone number of the customer.",
+          "format": "tel"
+        },
+        "area": {
+          "type": "string",
+          "description": "The geographical area or locality where the customer is located."
+        },
+        "pricePerCan": {
+          "type": "number",
+          "description": "The standard price charged per water can (in local currency, e.g., ₹) to this specific customer."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Indicates if the customer account is currently active and receiving services."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "area",
+        "pricePerCan",
+        "active"
+      ]
+    },
+    "DailyReport": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "DailyReport",
+      "type": "object",
+      "description": "Stores the consolidated daily sales and operational report submitted by a salesman.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the DailyReport entity."
+        },
+        "date": {
+          "type": "string",
+          "description": "The specific date for which this daily report is submitted.",
+          "format": "date"
+        },
+        "salesmanId": {
+          "type": "string",
+          "description": "Reference to the Salesman who submitted this report. (Relationship: Salesman 1:N DailyReport)"
+        },
+        "cashSaleCans": {
+          "type": "number",
+          "description": "The number of water cans sold for cash payment during the day."
+        },
+        "loadedCans": {
+          "type": "number",
+          "description": "The total number of cans loaded by the salesman at the start of the day for delivery."
+        },
+        "emptyCansReturned": {
+          "type": "number",
+          "description": "The total number of empty cans collected from customers and returned by the salesman."
+        },
+        "balanceCashReturned": {
+          "type": "number",
+          "description": "The amount of physical cash returned by the salesman at the end of the day."
+        },
+        "foodExpense": {
+          "type": "number",
+          "description": "The amount spent by the salesman on food during their working day."
+        },
+        "dieselExpense": {
+          "type": "number",
+          "description": "The amount spent by the salesman on diesel fuel for the delivery vehicle."
+        },
+        "commissionPaid": {
+          "type": "number",
+          "description": "The commission amount paid to the salesman for their daily sales performance."
+        },
+        "creditSaleCans": {
+          "type": "number",
+          "description": "The total number of cans sold on credit for this report, automatically aggregated from associated CreditTransactions."
+        },
+        "gpaySaleCans": {
+          "type": "number",
+          "description": "The total number of cans sold via GPay for this report, automatically aggregated from associated GPayTransactions."
+        },
+        "soldCans": {
+          "type": "number",
+          "description": "The total number of cans sold (sum of cashSaleCans, creditSaleCans, and gpaySaleCans) for this report, automatically calculated."
+        }
+      },
+      "required": [
+        "id",
+        "date",
+        "salesmanId",
+        "cashSaleCans",
+        "loadedCans",
+        "emptyCansReturned",
+        "balanceCashReturned",
+        "foodExpense",
+        "dieselExpense",
+        "commissionPaid",
+        "creditSaleCans",
+        "gpaySaleCans",
+        "soldCans"
+      ]
+    },
+    "CreditTransaction": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CreditTransaction",
+      "type": "object",
+      "description": "Records individual credit sale transactions, linked to a daily report and a customer.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the CreditTransaction entity."
+        },
+        "reportId": {
+          "type": "string",
+          "description": "Reference to the DailyReport this transaction belongs to. (Relationship: DailyReport 1:N CreditTransaction)"
+        },
+        "customerId": {
+          "type": "string",
+          "description": "Reference to the Customer involved in this credit transaction. (Relationship: Customer 1:N CreditTransaction)"
+        },
+        "cans": {
+          "type": "number",
+          "description": "The number of water cans sold on credit in this transaction."
+        },
+        "pricePerCan": {
+          "type": "number",
+          "description": "The price per can at the time of this credit transaction, typically auto-filled from the Customer's standard price."
+        },
+        "totalValue": {
+          "type": "number",
+          "description": "The total value of this credit transaction (cans × pricePerCan), calculated automatically."
+        }
+      },
+      "required": [
+        "id",
+        "reportId",
+        "customerId",
+        "cans",
+        "pricePerCan",
+        "totalValue"
+      ]
+    },
+    "GPayTransaction": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "GPayTransaction",
+      "type": "object",
+      "description": "Records individual GPay sale transactions, linked to a daily report and a customer.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the GPayTransaction entity."
+        },
+        "reportId": {
+          "type": "string",
+          "description": "Reference to the DailyReport this transaction belongs to. (Relationship: DailyReport 1:N GPayTransaction)"
+        },
+        "customerId": {
+          "type": "string",
+          "description": "Reference to the Customer involved in this GPay transaction. (Relationship: Customer 1:N GPayTransaction)"
+        },
+        "cans": {
+          "type": "number",
+          "description": "The number of water cans sold via GPay in this transaction."
+        },
+        "pricePerCan": {
+          "type": "number",
+          "description": "The price per can at the time of this GPay transaction, typically auto-filled from the Customer's standard price."
+        },
+        "totalValue": {
+          "type": "number",
+          "description": "The total value of this GPay transaction (cans × pricePerCan), calculated automatically."
+        }
+      },
+      "required": [
+        "id",
+        "reportId",
+        "customerId",
+        "cans",
+        "pricePerCan",
+        "totalValue"
+      ]
+    },
+    "RouteSuggestion": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "RouteSuggestion",
+      "type": "object",
+      "description": "Stores AI-generated route suggestions for delivery salesmen, along with historical usage data.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the RouteSuggestion entity."
+        },
+        "salesmanId": {
+          "type": "string",
+          "description": "Reference to the Salesman for whom this route suggestion was generated. (Relationship: Salesman 1:N RouteSuggestion)"
+        },
+        "date": {
+          "type": "string",
+          "description": "The date for which the route suggestion was generated or intended to be used.",
+          "format": "date"
+        },
+        "suggestedCustomerVisitOrder": {
+          "type": "array",
+          "description": "An ordered list of customer IDs representing the AI-suggested sequence of customer visits for the route. (Relationship: Customer N:N RouteSuggestion)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "originLocationDescription": {
+          "type": "string",
+          "description": "A textual description of the starting location for the route (e.g., 'Warehouse A', 'Salesman Home Base')."
+        },
+        "actualRouteTaken": {
+          "type": "string",
+          "description": "A textual description or identifier of the actual route followed by the salesman, for comparison or compliance."
+        },
+        "optimalityScore": {
+          "type": "number",
+          "description": "A numerical score indicating the perceived efficiency or quality of the suggested route, as determined by the AI."
+        },
+        "aiNotes": {
+          "type": "string",
+          "description": "Additional notes or justifications generated by the AI for this route suggestion."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "The timestamp when this route suggestion record was created.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "salesmanId",
+        "date",
+        "suggestedCustomerVisitOrder",
+        "originLocationDescription",
+        "optimalityScore",
+        "aiNotes",
+        "createdAt"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/roles_admins/{userId}",
+        "definition": {
+          "entityName": "AdminRole",
+          "schema": {
+            "$ref": "#/backend/entities/AdminRole"
+          },
+          "description": "Collection for designating administrative roles. The existence of a document at `/roles_admins/{userId}` grants administrative privileges to the user with that userId. Intended for DBAC (Database Access Control) where roles are stored in the database."
+        }
+      },
+      {
+        "path": "/salesmen/{salesmanId}",
+        "definition": {
+          "entityName": "Salesman",
+          "schema": {
+            "$ref": "#/backend/entities/Salesman"
+          },
+          "description": "Top-level collection for Salesman profiles. Each document ID (`salesmanId`) corresponds to a Firebase Authentication user ID (`request.auth.uid`) representing a salesman or delivery staff. This structure supports path-based ownership for all nested salesman-specific data, enabling Authorization Independence.",
+          "params": [
+            {
+              "name": "salesmanId",
+              "description": "The unique identifier of the Salesman, which should match the authenticated user's ID (request.auth.uid)."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/customers/{customerId}",
+        "definition": {
+          "entityName": "Customer",
+          "schema": {
+            "$ref": "#/backend/entities/Customer"
+          },
+          "description": "Collection for all customer records. This collection has a global security posture: typically read-only for all salesmen (to select customers for transactions) and full CRUD for administrators. No denormalized authorization fields from other entities are required here.",
+          "params": [
+            {
+              "name": "customerId",
+              "description": "The unique identifier for the customer."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/salesmen/{salesmanId}/dailyReports/{dailyReportId}",
+        "definition": {
+          "entityName": "DailyReport",
+          "schema": {
+            "$ref": "#/backend/entities/DailyReport"
+          },
+          "description": "Subcollection storing daily reports submitted by a specific salesman. The `salesmanId` in the path ensures that only the owning salesman (or an admin) can access their reports, achieving Authorization Independence without `get()` calls. Includes denormalized 'salesmanId' which is redundant for authorization but kept for data integrity and query flexibility.",
+          "params": [
+            {
+              "name": "salesmanId",
+              "description": "The unique identifier of the Salesman submitting the report."
+            },
+            {
+              "name": "dailyReportId",
+              "description": "The unique identifier for the daily report."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/salesmen/{salesmanId}/dailyReports/{dailyReportId}/creditTransactions/{creditTransactionId}",
+        "definition": {
+          "entityName": "CreditTransaction",
+          "schema": {
+            "$ref": "#/backend/entities/CreditTransaction"
+          },
+          "description": "Subcollection storing individual credit transactions linked to a specific daily report and salesman. The hierarchical path guarantees that a salesman can only manage their own transactions for their reports, maintaining Authorization Independence and enabling secure `list` operations.",
+          "params": [
+            {
+              "name": "salesmanId",
+              "description": "The unique identifier of the Salesman who owns the daily report and this transaction."
+            },
+            {
+              "name": "dailyReportId",
+              "description": "The unique identifier of the daily report this transaction belongs to."
+            },
+            {
+              "name": "creditTransactionId",
+              "description": "The unique identifier for the credit transaction."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/salesmen/{salesmanId}/dailyReports/{dailyReportId}/gpayTransactions/{gpayTransactionId}",
+        "definition": {
+          "entityName": "GPayTransaction",
+          "schema": {
+            "$ref": "#/backend/entities/GPayTransaction"
+          },
+          "description": "Subcollection storing individual GPay transactions linked to a specific daily report and salesman. Similar to credit transactions, the hierarchical path enforces strong ownership and authorization independence.",
+          "params": [
+            {
+              "name": "salesmanId",
+              "description": "The unique identifier of the Salesman who owns the daily report and this transaction."
+            },
+            {
+              "name": "dailyReportId",
+              "description": "The unique identifier of the daily report this transaction belongs to."
+            },
+            {
+              "name": "gpayTransactionId",
+              "description": "The unique identifier for the GPay transaction."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/salesmen/{salesmanId}/routeSuggestions/{routeSuggestionId}",
+        "definition": {
+          "entityName": "RouteSuggestion",
+          "schema": {
+            "$ref": "#/backend/entities/RouteSuggestion"
+          },
+          "description": "Subcollection for storing AI-generated route suggestions for a specific salesman. The `salesmanId` in the path ensures that salesmen can only access their own route suggestions, providing Authorization Independence and secure `list` operations.",
+          "params": [
+            {
+              "name": "salesmanId",
+              "description": "The unique identifier of the Salesman for whom the route suggestion was generated."
+            },
+            {
+              "name": "routeSuggestionId",
+              "description": "The unique identifier for the route suggestion."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to be secure, scalable, and debuggable by strictly adhering to the core design principles and strategy mandates. Authorization Independence is achieved primarily through hierarchical collection paths and denormalization where necessary. The structure separates data based on its security posture, uses path-based ownership for user-specific data, and standardizes role management.\n\n**Authorization Independence:**\n1.  **Salesman-Owned Data:** Collections like `/salesmen/{salesmanId}/dailyReports`, `/salesmen/{salesmanId}/dailyReports/{dailyReportId}/creditTransactions`, `/salesmen/{salesmanId}/dailyReports/{dailyReportId}/gpayTransactions`, and `/salesmen/{salesmanId}/routeSuggestions` are structured as subcollections of `/salesmen/{salesmanId}`. This means the `salesmanId` (which corresponds to `request.auth.uid` for the authenticated salesman) is directly available in the path wildcard for all documents within these hierarchies. Security rules can then simply check `request.auth.uid == salesmanId` without performing any `get()` operations on parent documents. This is critical for robust and debuggable rules.\n2.  **No `get()` for Ownership:** Because the `ownerId` (i.e., `salesmanId`) is always present in the path for personal data, there's no need to fetch parent documents to determine ownership or permissions, enabling atomic operations and simplifying rule logic.\n\n**QAPs (Secure List Operations):**\n1.  **Path-Based Filtering:** For salesman-specific data (daily reports, transactions, route suggestions), `list` operations are implicitly secure. A salesman can only `list` documents within their specific `/salesmen/{salesmanId}/...` path segment. Firestore security rules will automatically enforce this, ensuring a salesman cannot list reports or transactions belonging to another salesman. For example, a query like `db.collection('salesmen').doc(request.auth.uid).collection('dailyReports').get()` naturally restricts results to the current user's reports. No explicit filtering logic is needed in the rules to prevent data leakage across salesmen.\n2.  **Global Data (Customers):** The `/customers/{customerId}` collection is a top-level collection. It is expected to be readable by all authenticated salesmen (to facilitate transaction linking) and fully manageable by admins. This separation ensures that sensitive customer data not tied to a specific salesman's ownership is accessible according to a broader policy, without interfering with the granular, user-owned data access patterns.\n3.  **Admin Role:** The `/roles_admins/{userId}` collection uses 'existence over content' for role management. An admin is identified by the mere presence of a document with their `uid` in this collection. This allows for simple and efficient security rules for admin access across the entire database or specific administrative collections.\n\n**Structural Segregation:**\n*   Different security postures are maintained through distinct collection structures. Admin roles are in a dedicated collection. Global, shared data (Customers) is at the root. User-specific, private data is deeply nested under the user's `salesmanId`.\n\n**Access Modeling & Data Clarity:**\n*   **Salesman Profiles:** The `/salesmen/{salesmanId}` collection serves as both the salesman's profile and their implicit role indicator within the system, where `salesmanId` corresponds to `request.auth.uid`.\n*   **Consistent Naming:** Wildcards are descriptive (e.g., `{salesmanId}`, `{dailyReportId}`). Authorization fields like `salesmanId` are consistently used for linking.\n\nThis architecture ensures that the system is easily auditable, reduces the surface area for security vulnerabilities, and simplifies rule development and debugging by making authorization intent explicit in the data structure itself."
+  }
+}
