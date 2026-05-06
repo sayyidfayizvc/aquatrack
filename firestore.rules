@@ -3,25 +3,9 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * CORE PHILOSOPHY
-     * This ruleset implements a robust ownership-based security model combined with administrative overrides.
-     * It prioritizes Authorization Independence by using hierarchical paths, ensuring that a user's 
-     * identity (UID) is the primary key for accessing their specific data tree.
-     *
-     * DATA STRUCTURE
-     * - /roles_admins/{userId}: Admin registry (existence-based).
-     * - /customers/{customerId}: Global registry of customers, readable by all authenticated staff.
-     * - /salesmen/{salesmanId}: User profiles and the root of the private data tree.
-     * - /salesmen/{salesmanId}/...: Subcollections for reports, transactions, and AI suggestions.
-     *
-     * KEY SECURITY DECISIONS
-     * 1. Path-Based Authorization: All salesman-specific data is nested under /salesmen/{salesmanId}. 
-     *    Rules use the {salesmanId} wildcard to verify ownership directly against request.auth.uid.
-     * 2. Admin Privileges: Users present in the 'roles_admins' collection have global CRUD access.
-     * 3. Prototyping Flexibility: Rules enforce relational integrity (e.g., matching IDs) but do not 
-     *    validate the full schema of the data (types, optional fields) to allow for rapid iteration.
-     * 4. Relational Consistency: On creation and update, internal fields (like salesmanId) are 
-     *    forced to match the path or remain immutable.
+     * CORE SECURITY RULES
+     * These rules are designed for a flat collection structure where
+     * data is stored in top-level collections for performance.
      */
 
     // --- Helper Functions ---
@@ -31,114 +15,68 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    /** @description Checks if the authenticated user has administrative privileges. */
-    function isAdmin() {
-      return isSignedIn() && exists(/databases/$(database)/documents/roles_admins/$(request.auth.uid));
-    }
-
-    /** @description Checks if the authenticated user matches the provided ID. */
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    /** @description Checks if the user is the owner and the document exists (for update/delete). */
-    function isExistingOwner(userId) {
-      return resource != null && isOwner(userId);
-    }
-
     // --- Collection Rules ---
 
     /**
-     * @description Collection for designating administrative roles. Existence grants global access.
-     * @path /roles_admins/{userId}
-     * @allow isAdmin() (list), isOwner(userId) (get)
-     * @deny Any write by non-admin.
-     * @principle Existence-based role management.
+     * @description Delivery areas are publicly readable so new customers can sign up.
      */
-    match /roles_admins/{userId} {
-      allow get: if isOwner(userId) || isAdmin();
-      allow list: if isAdmin();
-      allow create, update, delete: if isAdmin();
+    match /areas/{areaId} {
+      allow read: if true;
+      allow write: if isSignedIn();
     }
 
     /**
-     * @description Top-level profiles for salesmen. Allows self-management and admin control.
-     * @path /salesmen/{salesmanId}
-     * @allow isOwner(salesmanId) (get, create, update), isAdmin() (all)
-     * @deny create: if request.auth.uid != salesmanId
-     * @principle Path-based ownership for user profiles.
-     */
-    match /salesmen/{salesmanId} {
-      allow get: if isOwner(salesmanId) || isAdmin();
-      allow list: if isAdmin();
-      allow create: if isOwner(salesmanId) && (request.resource.data.id == salesmanId);
-      allow update: if isExistingOwner(salesmanId) || isAdmin();
-      allow delete: if isAdmin();
-
-      /**
-       * @description Daily reports submitted by a specific salesman.
-       * @path /salesmen/{salesmanId}/dailyReports/{dailyReportId}
-       * @allow isOwner(salesmanId) (all), isAdmin() (all)
-       * @deny create: if data.salesmanId != salesmanId
-       * @principle Hierarchical ownership with internal ID consistency.
-       */
-      match /dailyReports/{dailyReportId} {
-        allow get, list: if isOwner(salesmanId) || isAdmin();
-        allow create: if isOwner(salesmanId) && request.resource.data.salesmanId == salesmanId;
-        allow update: if (isExistingOwner(salesmanId) && request.resource.data.salesmanId == resource.data.salesmanId) || isAdmin();
-        allow delete: if isExistingOwner(salesmanId) || isAdmin();
-
-        /**
-         * @description Credit transactions nested under a salesman's daily report.
-         * @path /salesmen/{salesmanId}/dailyReports/{dailyReportId}/creditTransactions/{creditTransactionId}
-         * @allow isOwner(salesmanId) (all)
-         * @principle Nested authorization independence.
-         */
-        match /creditTransactions/{creditTransactionId} {
-          allow get, list: if isOwner(salesmanId) || isAdmin();
-          allow create: if isOwner(salesmanId) && request.resource.data.reportId == dailyReportId;
-          allow update: if (isExistingOwner(salesmanId) && request.resource.data.reportId == resource.data.reportId) || isAdmin();
-          allow delete: if isExistingOwner(salesmanId) || isAdmin();
-        }
-
-        /**
-         * @description GPay transactions nested under a salesman's daily report.
-         * @path /salesmen/{salesmanId}/dailyReports/{dailyReportId}/gpayTransactions/{gpayTransactionId}
-         * @allow isOwner(salesmanId) (all)
-         * @principle Nested authorization independence.
-         */
-        match /gpayTransactions/{gpayTransactionId} {
-          allow get, list: if isOwner(salesmanId) || isAdmin();
-          allow create: if isOwner(salesmanId) && request.resource.data.reportId == dailyReportId;
-          allow update: if (isExistingOwner(salesmanId) && request.resource.data.reportId == resource.data.reportId) || isAdmin();
-          allow delete: if isExistingOwner(salesmanId) || isAdmin();
-        }
-      }
-
-      /**
-       * @description AI-generated route suggestions specific to a salesman.
-       * @path /salesmen/{salesmanId}/routeSuggestions/{routeSuggestionId}
-       * @allow isOwner(salesmanId) (get, list)
-       * @principle Private user subcollection.
-       */
-      match /routeSuggestions/{routeSuggestionId} {
-        allow get, list: if isOwner(salesmanId) || isAdmin();
-        allow create: if isAdmin() || (isOwner(salesmanId) && request.resource.data.salesmanId == salesmanId);
-        allow update: if (isExistingOwner(salesmanId) && request.resource.data.salesmanId == resource.data.salesmanId) || isAdmin();
-        allow delete: if isAdmin();
-      }
-    }
-
-    /**
-     * @description Global customer registry. Read-only for salesmen, CRUD for admins.
-     * @path /customers/{customerId}
-     * @allow isSignedIn() (get, list), isAdmin() (create, update, delete)
-     * @deny update: if !isAdmin()
-     * @principle Public authenticated read with restricted admin-only writes.
+     * @description Customer records. 
+     * - Public 'create' allows for self-signup.
+     * - 'read' and 'write' require authentication.
      */
     match /customers/{customerId} {
       allow get, list: if isSignedIn();
-      allow create, update, delete: if isAdmin();
+      allow create: if true; 
+      allow update, delete: if isSignedIn();
+    }
+
+    /**
+     * @description Daily sales reports.
+     */
+    match /reports/{reportId} {
+      allow read, write: if isSignedIn();
+    }
+
+    /**
+     * @description Financial transactions (ledger).
+     */
+    match /transactions/{transactionId} {
+      allow read, write: if isSignedIn();
+    }
+
+    /**
+     * @description Salesman (User) profiles and management.
+     */
+    match /salesman/{userId} {
+      allow read, write: if isSignedIn();
+    }
+
+    /**
+     * @description Business state, summary totals, and inventory tracking.
+     */
+    match /state/{stateId} {
+      allow read, write: if isSignedIn();
+    }
+
+    /**
+     * @description List of available expense and income categories.
+     */
+    match /expenseCategories/{categoryId} {
+      allow read, write: if isSignedIn();
+    }
+    
+    /**
+     * @description Legacy/System admin roles (existence-based).
+     */
+    match /roles_admins/{userId} {
+      allow get: if isSignedIn();
+      allow list, create, update, delete: if isSignedIn();
     }
   }
 }
