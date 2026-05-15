@@ -27,4 +27,4 @@ AquaTrack is a professional business management suite designed for water distrib
 -   **Production Ready**: Integrated `sharp` for image processing and `standalone` output for reliable server-side hosting.
 
 ---
-*Created with care by the AquaTrack Development Team.*
+*Created with care by the AquaTrack Development Team.*# aquatrack
